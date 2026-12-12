@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
 import EngineScene from './three/EngineScene'
 import { PARTS, SEVERITY, SLOTS, SLOT_LABELS, SYSTEMS, partById } from './lib/parts'
 import { analyzeSymptom, geminiReady, GEMINI_MODEL } from './lib/gemini'
 import { supabase } from './lib/supabase'
+import { useSpeech } from './hooks/useSpeech'
+import { compressImage, formatBytes } from './lib/image'
 
 // Blender 에서 내보낸 파일을 public/models/engine.glb 로 넣고 아래 값을 '/models/engine.glb' 로 바꾸세요.
 // (엔진 바닥 중심을 원점으로 모델링하면 선체 안 기관실 위치에 자동으로 놓입니다.)
@@ -26,6 +28,11 @@ export default function App() {
   const [symptom, setSymptom] = useState(SAMPLES[0])
   const [result, setResult] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [photo, setPhoto] = useState(null) // compressImage() 결과
+  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoError, setPhotoError] = useState(null)
+  const fileRef = useRef(null)
+  const speech = useSpeech(setSymptom)
 
   const selected = partById(selectedId)
   const sev = result && !result.error && result.part_id === selectedId ? SEVERITY[result.severity] : null
@@ -39,7 +46,8 @@ export default function App() {
     setBusy(true)
     setResult(null)
     try {
-      const json = await analyzeSymptom(symptom)
+      if (speech.listening) speech.stop()
+      const json = await analyzeSymptom(symptom, photo)
       setResult(json)
       selectPart(json.part_id)
     } catch (e) {
@@ -48,6 +56,28 @@ export default function App() {
       setBusy(false)
     }
   }
+
+  function toggleMic() {
+    if (speech.listening) speech.stop()
+    else speech.start(symptom)
+  }
+
+  async function onPhoto(e) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // 같은 사진을 다시 골라도 동작하도록
+    if (!file) return
+    setPhotoError(null)
+    setPhotoBusy(true)
+    try {
+      setPhoto(await compressImage(file))
+    } catch (err) {
+      setPhotoError(err.message)
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
+
+  const canRun = geminiReady && !busy && !photoBusy && (symptom.trim() || photo)
 
   return (
     <div className="app">
@@ -105,8 +135,54 @@ export default function App() {
               </button>
             ))}
           </div>
-          <textarea value={symptom} onChange={(e) => setSymptom(e.target.value)} rows={3} />
-          <button className="primary" onClick={runAi} disabled={!geminiReady || busy}>
+          <div className="inputs">
+            <button
+              className={speech.listening ? 'mic on' : 'mic'}
+              onClick={toggleMic}
+              disabled={!speech.supported}
+              title={speech.supported ? '' : '이 브라우저는 음성 입력을 지원하지 않아요'}
+            >
+              {speech.listening ? (
+                <><span className="rec" /> 듣는 중… 탭하면 멈춤</>
+              ) : (
+                <>🎤 말로 입력</>
+              )}
+            </button>
+            <button onClick={() => fileRef.current?.click()} disabled={photoBusy}>
+              {photoBusy ? '사진 줄이는 중…' : '📷 사진 첨부'}
+            </button>
+            {/* capture 속성을 빼서 폰에서 '카메라 촬영 / 앨범 선택'을 둘 다 고를 수 있게 함 */}
+            <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
+          </div>
+          {!speech.supported && (
+            <p className="note">이 브라우저는 음성 입력을 지원하지 않아요. Chrome 이나 Safari 로 열면 쓸 수 있어요.</p>
+          )}
+          {speech.error && <p className="note warn">{speech.error}</p>}
+          {photoError && <p className="note warn">{photoError}</p>}
+
+          {photo && (
+            <div className="attach">
+              <img src={photo.dataUrl} alt="첨부 사진" />
+              <div className="attach-info">
+                <b>{photo.name}</b>
+                <small>
+                  {formatBytes(photo.originalBytes)} → {formatBytes(photo.bytes)} · {photo.width}×{photo.height}
+                </small>
+              </div>
+              <button className="x" onClick={() => setPhoto(null)} aria-label="사진 빼기">
+                ✕
+              </button>
+            </div>
+          )}
+
+          <textarea
+            className={speech.listening ? 'live' : ''}
+            value={symptom}
+            onChange={(e) => setSymptom(e.target.value)}
+            rows={3}
+            placeholder="증상을 말하거나 적어 주세요"
+          />
+          <button className="primary" onClick={runAi} disabled={!canRun}>
             {busy ? '분석 중…' : geminiReady ? 'AI로 진단하기' : 'AI 키 없음'}
           </button>
         </div>
