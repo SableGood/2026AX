@@ -12,7 +12,7 @@ Vite + React(JavaScript) · three / @react-three/fiber / drei · Supabase · Gem
 - `src/lib/parts.js` 부품 ID(대소문자 정확히)와 빌지 펌프 슬롯 좌표
 - `src/three/EngineScene.jsx` 로드 직후 material.clone(), 본체 반투명(0.25), 선택 부품 붉은 점멸, 슬롯 이동
 - `src/three/PlaceholderEngine.jsx` .glb 가 나오기 전 쓰는 더미 메쉬
-- `src/lib/gemini.js` 증상 텍스트 → 고정 JSON `{part_id, severity, summary, action}`
+- `src/lib/gemini.js` 증상 텍스트 → 고정 JSON `{part_id, severity, summary, action}`. 모델은 파일 맨 위 `DEFAULT_GEMINI_MODEL` 한 줄(또는 환경변수 `VITE_GEMINI_MODEL`)로 바꿉니다
 - `src/lib/supabase.js` Supabase 클라이언트 (키 없으면 null)
 
 ## Blender .glb 교체

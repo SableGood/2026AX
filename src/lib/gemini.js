@@ -1,8 +1,13 @@
 import { GoogleGenAI, Type } from '@google/genai'
 import { PART_IDS } from './parts'
 
+// ▼ 모델을 바꾸려면 이 한 줄만 고치면 됩니다. (모델 목록: https://ai.google.dev/gemini-api/docs/models)
+//   Vercel 환경변수 VITE_GEMINI_MODEL 에 값을 넣으면 코드 수정 없이 그 값이 우선 적용됩니다.
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY
-const model = import.meta.env.VITE_GEMINI_MODEL || 'gemini-2.5-flash'
+export const GEMINI_MODEL = import.meta.env.VITE_GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL
+const model = GEMINI_MODEL
 
 // PoC 전용: 브라우저에 키가 노출됩니다. 본선 후 공개 전에는 서버(Edge Function)로 옮기세요.
 const ai = apiKey ? new GoogleGenAI({ apiKey }) : null
