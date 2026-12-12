@@ -1,0 +1,21 @@
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { font-family: system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #0b0f15; color: #e6edf5; }
+.app { display: flex; height: 100%; }
+.panel { width: 340px; padding: 16px; overflow-y: auto; background: #141b25; }
+.panel h1 { font-size: 20px; margin: 0 0 4px; }
+.panel h2 { font-size: 14px; margin: 18px 0 8px; color: #9fb0c4; }
+.status { font-size: 13px; color: #9fb0c4; margin: 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+button { background: #222d3b; color: #e6edf5; border: 1px solid #33445a; border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+button.on { background: #c0392b; border-color: #ff5a4a; }
+button.primary { width: 100%; margin-top: 8px; padding: 10px; background: #2d6cdf; border: none; font-size: 15px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+textarea { width: 100%; margin-top: 8px; background: #0e141c; color: inherit; border: 1px solid #33445a; border-radius: 6px; padding: 8px; font: inherit; }
+pre { background: #0e141c; padding: 8px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; }
+.viewer { flex: 1; }
+@media (max-width: 700px) {
+  .app { flex-direction: column-reverse; }
+  .panel { width: 100%; height: 50%; }
+  .viewer { height: 50%; }
+}
