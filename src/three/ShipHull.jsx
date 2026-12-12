@@ -64,7 +64,14 @@ function linePoints(fn, n = 60) {
 }
 
 // overview: 선박 전체 보기일 때만 조타실·'기관실' 라벨 표시 (기관실 보기에서는 시야를 가려서 숨김)
-export default function ShipHull({ overview }) {
+// 밝은 배경용 / 어두운 배경용 색
+const PALETTE = {
+  dark: { fill: '#9fc4e8', fillOp: 0.12, sheer: '#cfe3f7', keel: '#7d9bb8', rib: '#5d7894', ribOp: 0.6, lw: 1.6, bulk: 0.1, floor: '#6f7f90', wh: '#a9c3dc', sea: 0.16 },
+  light: { fill: '#5f8db8', fillOp: 0.16, sheer: '#0d2a4a', keel: '#1d3f63', rib: '#2f5678', ribOp: 0.75, lw: 2.4, bulk: 0.18, floor: '#3d4b5a', wh: '#2f5678', sea: 0.1 },
+}
+
+export default function ShipHull({ overview, light }) {
+  const c = light ? PALETTE.light : PALETTE.dark
   const hull = useMemo(() => buildHull(), [])
   const transom = useMemo(() => buildSection(STERN_X), [])
   const aftBulkhead = useMemo(() => buildSection(ENGINE_ROOM.aftX, 0.95), [])
@@ -90,38 +97,38 @@ export default function ShipHull({ overview }) {
     <group>
       {/* 선체 외판 */}
       <mesh geometry={hull} renderOrder={1}>
-        <meshStandardMaterial color="#9fc4e8" transparent opacity={0.12} side={DoubleSide} depthWrite={false} />
+        <meshStandardMaterial color={c.fill} transparent opacity={c.fillOp} side={DoubleSide} depthWrite={false} />
       </mesh>
       <mesh geometry={transom} renderOrder={1}>
-        <meshStandardMaterial color="#9fc4e8" transparent opacity={0.12} side={DoubleSide} depthWrite={false} />
+        <meshStandardMaterial color={c.fill} transparent opacity={c.fillOp} side={DoubleSide} depthWrite={false} />
       </mesh>
-      <Line points={lines.sheerPort} color="#cfe3f7" lineWidth={1.6} />
-      <Line points={lines.sheerStbd} color="#cfe3f7" lineWidth={1.6} />
-      <Line points={lines.keel} color="#7d9bb8" lineWidth={1.2} />
-      <Line points={lines.transomLine} color="#cfe3f7" lineWidth={1.2} />
+      <Line points={lines.sheerPort} color={c.sheer} lineWidth={c.lw} />
+      <Line points={lines.sheerStbd} color={c.sheer} lineWidth={c.lw} />
+      <Line points={lines.keel} color={c.keel} lineWidth={c.lw * 0.75} />
+      <Line points={lines.transomLine} color={c.sheer} lineWidth={c.lw * 0.75} />
       {lines.ribs.map((r, i) => (
-        <Line key={i} points={r} color="#5d7894" lineWidth={0.7} transparent opacity={0.6} />
+        <Line key={i} points={r} color={c.rib} lineWidth={c.lw * 0.45} transparent opacity={c.ribOp} />
       ))}
 
       {/* 기관실 앞뒤 격벽 (살짝 파란색) */}
       <mesh geometry={aftBulkhead} renderOrder={2}>
-        <meshStandardMaterial color="#3d8bff" transparent opacity={0.1} side={DoubleSide} depthWrite={false} />
+        <meshStandardMaterial color="#3d8bff" transparent opacity={c.bulk} side={DoubleSide} depthWrite={false} />
       </mesh>
       <mesh geometry={foreBulkhead} renderOrder={2}>
-        <meshStandardMaterial color="#3d8bff" transparent opacity={0.1} side={DoubleSide} depthWrite={false} />
+        <meshStandardMaterial color="#3d8bff" transparent opacity={c.bulk} side={DoubleSide} depthWrite={false} />
       </mesh>
 
       {/* 기관실 바닥판(그레이팅) */}
       <mesh position={[roomMidX + 0.2, ENGINE_ORIGIN[1] - 0.01, 0]} renderOrder={2}>
         <boxGeometry args={[roomLen - 0.6, 0.02, 1.5]} />
-        <meshStandardMaterial color="#6f7f90" transparent opacity={0.28} depthWrite={false} />
+        <meshStandardMaterial color={c.floor} transparent opacity={0.28} depthWrite={false} />
       </mesh>
 
       {/* 조타실 */}
       <mesh visible={overview} position={[(wh.aftX + wh.foreX) / 2, (wh.bottomY + wh.topY) / 2, 0]} renderOrder={1}>
         <boxGeometry args={[wh.foreX - wh.aftX, wh.topY - wh.bottomY, wh.halfWidth * 2]} />
         <meshStandardMaterial color="#d7e6f5" transparent opacity={0.06} depthWrite={false} />
-        <Edges color="#a9c3dc" />
+        <Edges color={c.wh} />
       </mesh>
 
       {/* 추진축 · 프로펠러 · 키 */}
@@ -150,7 +157,7 @@ export default function ShipHull({ overview }) {
       {/* 흘수선(바다 수면) */}
       <mesh position={[0, WATERLINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={0}>
         <planeGeometry args={[60, 60]} />
-        <meshStandardMaterial color="#1d5a8a" transparent opacity={0.16} side={DoubleSide} depthWrite={false} />
+        <meshStandardMaterial color="#1d5a8a" transparent opacity={c.sea} side={DoubleSide} depthWrite={false} />
       </mesh>
 
       {overview && (

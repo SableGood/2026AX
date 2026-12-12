@@ -3,6 +3,7 @@ import Viewer from '../components/Viewer'
 import SymptomCard from '../components/SymptomCard'
 import ResultCard from '../components/ResultCard'
 import PartPicker from '../components/PartPicker'
+import ViewTabs from '../components/ViewTabs'
 import { useDiagnosis } from '../hooks/useDiagnosis'
 import { SEVERITY } from '../lib/parts'
 import { sendRepairRequest, subscribeRequests, STATUS } from '../lib/requests'
@@ -25,7 +26,7 @@ export default function OwnerView({ dark, toggleTheme }) {
     setView('engine')
     setReq(null)
     setSendError(null)
-  })
+  }, '')
   const r = d.result
   const sev = r && !r.error && r.part_id === selectedId ? SEVERITY[r.severity] : null
 
@@ -47,7 +48,7 @@ export default function OwnerView({ dark, toggleTheme }) {
     setSendError(null)
     try {
       const thumb = d.photo ? await makeThumb(d.photo.dataUrl) : null
-      const row = await sendRepairRequest({ vessel: VESSEL, symptom: d.symptom, result: r, thumb })
+      const row = await sendRepairRequest({ vessel: VESSEL, symptom: d.fullText, result: r, thumb })
       setReq({ id: row.id, status: row.status })
     } catch (e) {
       setSendError(e.message)
@@ -63,8 +64,9 @@ export default function OwnerView({ dark, toggleTheme }) {
 
   return (
     <div className={dark ? 'app owner' : 'app owner light'}>
+      <ViewTabs />
       <header className="topbar">
-        <h1>⚓ 우리 배 엔진 진단</h1>
+        <h1>⚓ 배탈방지위원회</h1>
         <button className="theme" onClick={toggleTheme} aria-label="화면 밝기 전환">
           {dark ? '☀️ 밝게' : '🌙 어둡게'}
         </button>
@@ -99,10 +101,6 @@ export default function OwnerView({ dark, toggleTheme }) {
           <summary>부품 직접 고르기 (전문가용)</summary>
           <PartPicker selectedId={selectedId} onPick={pick} />
         </details>
-
-        <p className="footer-links">
-          <a href="#/shop">정비소 화면</a> · <a href="#/setup">점검원 설정</a>
-        </p>
       </section>
     </div>
   )
