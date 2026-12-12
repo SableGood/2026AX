@@ -8,14 +8,22 @@ Vite + React(JavaScript) · three / @react-three/fiber / drei · Supabase · Gem
 3. `.env.example` 을 복사해 `.env.local` 을 만들고 키 입력 (`.env.local` 은 Git에 올라가지 않음)
 4. `npm run dev` → 터미널에 뜨는 `http://localhost:5173` 접속
 
-## 구조
+## 화면 (주소 # 뒤)
+- `/#/` 선주 모바일 뷰: 밝은 고대비 기본(흰 바탕 · 짙은 글씨 · 18px 이상), 🌙 버튼으로 다크 전환(기기에 저장). 일상어 예시 버튼, 응급조치 3단계, 정비소 의뢰하기. 원본 JSON · 빌지 펌프 위치 숨김, 부품 버튼은 '전문가용'으로 접힘
+- `/#/shop` 정비소 PC 뷰(다크): 선주 의뢰 실시간 수신 → 3D 부품 강조, 접수 / 수리 완료 처리 → 선주 화면에 바로 반영
+- `/#/setup` 점검원 초기 설정 뷰(다크): 기존 화면. 원본 JSON, 부품 전체, 빌지 펌프 위치
+- `?mock=1` 붙이면 AI 키 없이 샘플 결과로 시연 (키 없을 때도 자동 샘플 모드)
+
 - `src/lib/parts.js` 부품 14개 ID(대소문자 정확히)·계통·대표 증상(hint), 빌지 펌프 슬롯 좌표. 부품을 추가하면 Gemini 프롬프트/스키마에도 자동 반영
 - `src/three/shipLayout.js` 선체 치수, 기관실·조타실·추진축 위치 (+x 선수, +z 우현)
 - `src/three/ShipHull.jsx` 코드로 만든 반투명 선체, 기관실 격벽, 추진축·프로펠러
 - `src/three/EngineScene.jsx` 로드 직후 material.clone(), 본체 반투명(0.25), 선택 부품 붉은 점멸, 슬롯 이동
 - `src/three/PlaceholderEngine.jsx` .glb 가 나오기 전 쓰는 더미 엔진룸 (엔진 기준 상대 좌표)
-- `src/lib/gemini.js` 증상 텍스트 → 고정 JSON `{part_id, severity, summary, action}`. 모델은 파일 맨 위 `DEFAULT_GEMINI_MODEL` 한 줄(또는 환경변수 `VITE_GEMINI_MODEL`)로 바꿉니다
+- `src/lib/gemini.js` 증상 텍스트(+사진) → 고정 JSON `{part_id, severity, summary, visual_finding, emergency_steps[3], action, required_parts[]}`. 모델은 파일 맨 위 `DEFAULT_GEMINI_MODEL` 한 줄(또는 환경변수 `VITE_GEMINI_MODEL`)로 바꿉니다
 - `src/lib/supabase.js` Supabase 클라이언트 (키 없으면 null)
+- `src/lib/requests.js` 정비소 의뢰 전송 · 목록 · 상태 변경 · Realtime 구독 (테이블 `repair_requests`, SQL: `supabase/migrations/`)
+- `src/lib/samples.js` 증상 예시 6개(일상어 라벨) + 샘플 결과 (대회 전 더미 데이터)
+- `src/views/` OwnerView(선주) · ShopView(정비소) · SetupView(점검원)
 
 ## Blender .glb 교체
 메쉬 이름을 부품 ID와 똑같이 짓고 Ctrl+A(All Transforms) 후 Export → `public/models/engine.glb` 에 넣고

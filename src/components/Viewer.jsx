@@ -1,0 +1,42 @@
+import { Canvas } from '@react-three/fiber'
+import { OrbitControls } from '@react-three/drei'
+import EngineScene from '../three/EngineScene'
+import { partById } from '../lib/parts'
+
+// Blender 에서 내보낸 파일을 public/models/engine.glb 로 넣고 아래 값을 '/models/engine.glb' 로 바꾸기
+// (엔진 바닥 중심을 원점으로 모델링하면 선체 안 기관실 위치에 자동 배치)
+export const GLB_URL = null
+
+// 3D 화면 + 선택 부품 태그 + 기관실/선박 전체 전환
+export default function Viewer({ selectedId, bilgeSlot = 'bottom_right', view, setView, onPick, sev, light, hint = true }) {
+  const selected = partById(selectedId)
+  return (
+    <main className="viewer">
+      <Canvas camera={{ position: [1, 1.5, 4], fov: 45 }} dpr={[1, 2]}>
+        <color attach="background" args={[light ? '#e6edf4' : '#0d1520']} />
+        <hemisphereLight args={['#dbe8ff', '#1b2633', light ? 1.2 : 0.9]} />
+        <directionalLight position={[5, 8, 5]} intensity={1.3} />
+        <EngineScene glbUrl={GLB_URL} selectedId={selectedId} bilgeSlot={bilgeSlot} view={view} onPick={onPick} />
+        <OrbitControls makeDefault enablePan={false} minDistance={1.2} maxDistance={30} />
+      </Canvas>
+
+      {selected && (
+        <div className="tag">
+          <span className="blink" />
+          <b>{selected.label}</b>
+          <small>{selected.system}</small>
+          {sev && <em style={{ background: sev.color }}>{sev.label}</em>}
+        </div>
+      )}
+      <div className="views">
+        <button className={view === 'engine' ? 'on' : ''} onClick={() => setView('engine')}>
+          기관실
+        </button>
+        <button className={view === 'ship' ? 'on' : ''} onClick={() => setView('ship')}>
+          선박 전체
+        </button>
+      </div>
+      {hint && <p className="hint">드래그 회전 · 핀치 확대 · 부품 탭</p>}
+    </main>
+  )
+}

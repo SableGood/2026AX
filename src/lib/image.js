@@ -43,3 +43,20 @@ export function formatBytes(n) {
   if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + 'MB'
   return Math.max(1, Math.round(n / 1024)) + 'KB'
 }
+
+// 정비소 전송용 작은 썸네일 (긴 변 320px, 약 15~30KB data URL)
+export function makeThumb(dataUrl, maxSide = 320, quality = 0.6) {
+  return new Promise((resolve) => {
+    const img = new Image()
+    img.onload = () => {
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight))
+      const c = document.createElement('canvas')
+      c.width = Math.round(img.naturalWidth * scale)
+      c.height = Math.round(img.naturalHeight * scale)
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+      resolve(c.toDataURL('image/jpeg', quality))
+    }
+    img.onerror = () => resolve(null)
+    img.src = dataUrl
+  })
+}

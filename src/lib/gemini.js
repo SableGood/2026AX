@@ -20,21 +20,48 @@ const schema = {
     severity: { type: Type.STRING, enum: ['low', 'medium', 'high'] },
     summary: { type: Type.STRING },
     action: { type: Type.STRING },
+    // 사진 판독 소견 (사진 없으면 '사진 없음')
+    visual_finding: { type: Type.STRING },
+    // 선주가 바다 위에서 바로 할 수 있는 자가 응급조치 3단계
+    emergency_steps: { type: Type.ARRAY, items: { type: Type.STRING }, minItems: '3', maxItems: '3' },
+    // 정비소가 미리 챙길 부품·소모품 (예: '임펠러 1개')
+    required_parts: { type: Type.ARRAY, items: { type: Type.STRING }, maxItems: '5' },
   },
-  required: ['part_id', 'severity', 'summary', 'action'],
+  required: ['part_id', 'severity', 'summary', 'action', 'visual_finding', 'emergency_steps', 'required_parts'],
+  propertyOrdering: ['part_id', 'severity', 'summary', 'visual_finding', 'emergency_steps', 'action', 'required_parts'],
+}
+
+// 응답 정리: 배열 길이·빈 값 보정 (모델이 형식을 어겨도 화면이 깨지지 않게)
+export function normalizeResult(r) {
+  const steps = Array.isArray(r.emergency_steps) ? r.emergency_steps.filter(Boolean).slice(0, 3) : []
+  return {
+    ...r,
+    visual_finding: r.visual_finding || '사진 없음',
+    emergency_steps: steps,
+    required_parts: Array.isArray(r.required_parts) ? r.required_parts.filter(Boolean).slice(0, 5) : [],
+  }
 }
 
 // 프롬프트에 부품 목록(ID·이름·계통·대표 증상)을 넣어서 parts.js 와 항상 같은 목록을 쓰게 합니다.
 const PART_GUIDE = PARTS.map((p) => `- ${p.id}: ${p.label} [${p.system}] ${p.hint}`).join('\n')
 
-// 증상 텍스트(+ 사진) → 고정 JSON { part_id, severity, summary, action }
+// 증상 텍스트(+ 사진) → 고정 JSON
+// { part_id, severity, summary, visual_finding, emergency_steps[3], action, required_parts[] }
 // image: compressImage() 결과 { mimeType, base64 } (없으면 텍스트만 보냄)
 export async function analyzeSymptom(text, image = null) {
   if (!ai) throw new Error('VITE_GEMINI_API_KEY 가 설정되지 않았습니다.')
   const prompt =
-    '소형 선박(연안 어선) 기관실의 디젤 엔진 증상입니다. 아래 부품 목록에서 가장 의심되는 부품 하나의 ID를 고르고, ' +
-    'summary(증상 요약)와 action(점검·조치)은 한국어로 짧게 답하세요.' +
-    (image ? ' 첨부한 사진(기관실·부품 사진)에 보이는 누유·부식·파손·벨트 상태 등도 함께 판단하세요.' : '') +
+    '소형 선박(연안 어선) 기관실의 디젤 엔진 증상입니다. 아래 부품 목록에서 가장 의심되는 부품 하나의 ID를 고르세요.\n' +
+    '모든 문장은 한국어, 전문용어 대신 고령 선주도 알아듣는 쉬운 말, 짧은 개조식으로 쓰세요.\n' +
+    '- summary: 증상 요약 1문장\n' +
+    '- visual_finding: 사진에서 보이는 누유·부식·파손·벨트 상태 등 판독 소견 1~2문장' +
+    (image ? '' : ' (사진이 없으므로 정확히 "사진 없음")') +
+    '\n' +
+    '- emergency_steps: 선주가 바다 위에서 공구 없이 바로 할 수 있는 안전한 자가 응급조치 정확히 3단계, 순서대로. ' +
+    '위험하면 첫 단계를 "엔진 정지" 또는 "해경 122 신고"로\n' +
+    '- action: 정비소가 할 점검·수리 내용 1문장\n' +
+    '- required_parts: 정비소가 미리 챙길 교체 부품·소모품 1~3개 (예: "임펠러 1개")' +
+    (image ? '\n첨부한 사진(기관실·부품 사진)도 함께 판단하세요.' : '') +
     '\n\n부품 목록:\n' +
     PART_GUIDE +
     '\n\n증상: ' +
@@ -46,5 +73,5 @@ export async function analyzeSymptom(text, image = null) {
     contents: [{ role: 'user', parts }],
     config: { responseMimeType: 'application/json', responseSchema: schema },
   })
-  return JSON.parse(res.text)
+  return normalizeResult(JSON.parse(res.text))
 }
