@@ -140,10 +140,10 @@ export default function App() {
               className={speech.listening ? 'mic on' : 'mic'}
               onClick={toggleMic}
               disabled={!speech.supported}
-              title={speech.supported ? '' : '이 브라우저는 음성 입력을 지원하지 않아요'}
+              title={speech.supported ? '' : '이 브라우저는 음성 입력 미지원'}
             >
               {speech.listening ? (
-                <><span className="rec" /> 듣는 중… 탭하면 멈춤</>
+                <><span className="rec" /> 듣는 중 · 탭하면 멈춤</>
               ) : (
                 <>🎤 말로 입력</>
               )}
@@ -155,7 +155,7 @@ export default function App() {
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
           </div>
           {!speech.supported && (
-            <p className="note">이 브라우저는 음성 입력을 지원하지 않아요. Chrome 이나 Safari 로 열면 쓸 수 있어요.</p>
+            <p className="note">음성 입력 미지원 브라우저 · Chrome / Safari 로 열기</p>
           )}
           {speech.error && <p className="note warn">{speech.error}</p>}
           {photoError && <p className="note warn">{photoError}</p>}
@@ -180,7 +180,7 @@ export default function App() {
             value={symptom}
             onChange={(e) => setSymptom(e.target.value)}
             rows={3}
-            placeholder="증상을 말하거나 적어 주세요"
+            placeholder="증상 말하기 또는 입력"
           />
           <button className="primary" onClick={runAi} disabled={!canRun}>
             {busy ? '분석 중…' : geminiReady ? 'AI로 진단하기' : 'AI 키 없음'}

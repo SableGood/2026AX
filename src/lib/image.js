@@ -8,7 +8,7 @@ export async function compressImage(file, maxSide = MAX_SIDE, quality = 0.8) {
     const img = await new Promise((resolve, reject) => {
       const el = new Image()
       el.onload = () => resolve(el)
-      el.onerror = () => reject(new Error('사진을 열 수 없어요. JPG 나 PNG 로 다시 시도해 주세요.'))
+      el.onerror = () => reject(new Error('사진 열기 실패 · JPG / PNG 로 다시 시도'))
       el.src = url
     })
     // 최신 브라우저는 <img> 에 EXIF 회전을 자동 적용하므로 세로 사진도 바로 섭니다.
