@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Grid } from '@react-three/drei'
 import EngineScene from './three/EngineScene'
 import { PARTS, SLOTS } from './lib/parts'
-import { analyzeSymptom, geminiReady } from './lib/gemini'
+import { analyzeSymptom, geminiReady, GEMINI_MODEL } from './lib/gemini'
 import { supabase } from './lib/supabase'
 
 // Blender 에서 내보낸 파일을 public/models/engine.glb 로 넣고 아래 값을 '/models/engine.glb' 로 바꾸세요.
@@ -41,7 +41,7 @@ export default function App() {
       <aside className="panel">
         <h1>기관실 3D PoC</h1>
         <p className="status">
-          Supabase {supabase ? '✅' : '⚪ (키 없음)'} · Gemini {geminiReady ? '✅' : '⚪ (키 없음)'}
+          Supabase {supabase ? '✅' : '⚪ (키 없음)'} · Gemini {geminiReady ? `✅ (${GEMINI_MODEL})` : '⚪ (키 없음)'}
         </p>
 
         <h2>하이라이트 부품</h2>
