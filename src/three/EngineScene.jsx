@@ -17,6 +17,9 @@ const VIEWS = {
 }
 
 // 로드 직후 메쉬마다 material.clone() 해서 서로 영향을 주지 않게 합니다.
+// 본체 투명도: 밝은 배경에서는 조금 더 진하게
+const BODY_OPACITY = { dark: 0.25, light: 0.42 }
+
 function prepareMaterials(root) {
   root.traverse((obj) => {
     if (!obj.isMesh || obj.userData.prepared) return
@@ -31,12 +34,14 @@ function prepareMaterials(root) {
   })
 }
 
-function Highlighter({ rootRef, selectedId, bilgeSlot }) {
+function Highlighter({ rootRef, selectedId, bilgeSlot, light }) {
   // .glb 는 늦게 로드될 수 있어서 매 프레임 확인합니다 (이미 처리한 메쉬는 건너뜀).
   useFrame(({ clock }) => {
     const root = rootRef.current
     if (!root) return
     prepareMaterials(root)
+    const body = root.getObjectByName(BODY_ID)
+    if (body?.material) body.material.opacity = light ? BODY_OPACITY.light : BODY_OPACITY.dark
 
     const bilge = root.getObjectByName('part_bilge_pump')
     if (bilge && SLOTS[bilgeSlot]) bilge.position.lerp(tmp.set(...SLOTS[bilgeSlot]), 0.15)
@@ -106,7 +111,7 @@ function GlbModel({ url }) {
   return <primitive object={scene} />
 }
 
-export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPick }) {
+export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPick, light }) {
   const rootRef = useRef()
 
   // 3D 화면에서 부품을 탭하면 선택 (반투명 본체 뒤에 있는 부품도 골라냄)
@@ -119,17 +124,17 @@ export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPic
 
   return (
     <>
-      <ShipHull overview={view === 'ship'} />
+      <ShipHull overview={view === 'ship'} light={light} />
       <group ref={rootRef} position={ENGINE_ORIGIN} onClick={handleClick}>
         {glbUrl ? (
           <Suspense fallback={null}>
             <GlbModel url={glbUrl} />
           </Suspense>
         ) : (
-          <PlaceholderEngine />
+          <PlaceholderEngine light={light} />
         )}
       </group>
-      <Highlighter rootRef={rootRef} selectedId={selectedId} bilgeSlot={bilgeSlot} />
+      <Highlighter rootRef={rootRef} selectedId={selectedId} bilgeSlot={bilgeSlot} light={light} />
       <CameraRig rootRef={rootRef} selectedId={selectedId} view={view} />
     </>
   )

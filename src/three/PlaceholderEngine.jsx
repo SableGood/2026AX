@@ -3,6 +3,7 @@
 // 좌표는 엔진 기준 상대값 (+x 선수, -x 선미, +z 우현, -z 좌현, y=0 기관실 바닥판).
 // 같은 이름의 메쉬가 여러 개면(분사노즐 4개, 배터리 2개) 함께 점멸합니다.
 import { ENGINE_ORIGIN, GEAR_OUTPUT_LOCAL, PROPELLER, toEngine } from './shipLayout'
+import { Edges } from '@react-three/drei'
 import { Hose, Rod } from './primitives'
 
 const X_AXIS = [0, 0, Math.PI / 2] // 원기둥을 선박 길이 방향으로 눕힘
@@ -21,7 +22,7 @@ function Mat({ color, metal = 0.3 }) {
   return <meshStandardMaterial color={color} metalness={metal} roughness={0.5} />
 }
 
-export default function PlaceholderEngine() {
+export default function PlaceholderEngine({ light }) {
   return (
     <group>
       {/* ── 장식(부품 아님) : 엔진 베드, 발전기 본체, 플라이휠 하우징 ── */}
@@ -44,6 +45,8 @@ export default function PlaceholderEngine() {
       <mesh name="engine_body" position={[0, 0.48, 0]}>
         <boxGeometry args={[1.4, 0.7, 0.7]} />
         <meshStandardMaterial color="#8a9bb0" />
+        {/* 반투명 본체 윤곽선 (밝은 배경에서 특히 필요) */}
+        <Edges color={light ? '#111c28' : '#c9d6e4'} lineWidth={light ? 2 : 1} />
       </mesh>
 
       {/* ── 냉각 계통 ── */}

@@ -1,20 +1,68 @@
+import { useState } from 'react'
 import { SAMPLES } from '../lib/samples'
 import { formatBytes } from '../lib/image'
 import { MOCK_MODE } from '../hooks/useDiagnosis'
 
-// 증상 입력 카드. friendly=true(선주): 일상어 예시 라벨 · 큰 글씨
+// 선주용 '증상 선택': 버튼 하나 → 펼치면 고정 증상 목록, 여러 개 선택 가능
+function SymptomPicker({ d }) {
+  const [open, setOpen] = useState(false)
+  const n = d.picked.length
+  return (
+    <div className="picker">
+      <button className={open ? 'picker-toggle open' : 'picker-toggle'} onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <span>📋 증상 선택{n > 0 && <b className="count">{n}</b>}</span>
+        <span className="chev">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <ul className="picker-list">
+          {SAMPLES.map((s, i) => {
+            const on = d.picked.includes(i)
+            return (
+              <li key={i}>
+                <button className={on ? 'check on' : 'check'} onClick={() => d.togglePick(i)} aria-pressed={on}>
+                  <span className="box">{on ? '✓' : ''}</span>
+                  {s.label}
+                </button>
+              </li>
+            )
+          })}
+          <li>
+            <button className="picker-done" onClick={() => setOpen(false)}>
+              선택 완료
+            </button>
+          </li>
+        </ul>
+      )}
+      {!open && n > 0 && (
+        <div className="picked">
+          {d.picked.map((i) => (
+            <button key={i} className="picked-chip" onClick={() => d.togglePick(i)} aria-label={SAMPLES[i].label + ' 빼기'}>
+              {SAMPLES[i].label} ✕
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// 증상 입력 카드. friendly=true(선주): 증상 선택 목록 · 큰 글씨 / false(점검원): 예시 N 칩
 export default function SymptomCard({ d, friendly }) {
   const { speech } = d
   return (
     <div className="card">
       <h2>{friendly ? '어디가 이상한가요?' : '증상 입력'}</h2>
-      <div className={friendly ? 'chips samples' : 'chips scroll'}>
-        {SAMPLES.map((s, i) => (
-          <button key={i} className={s.text === d.symptom ? 'on' : ''} onClick={() => d.setSymptom(s.text)}>
-            {friendly ? s.label : `예시 ${i + 1}`}
-          </button>
-        ))}
-      </div>
+      {friendly ? (
+        <SymptomPicker d={d} />
+      ) : (
+        <div className="chips scroll">
+          {SAMPLES.map((s, i) => (
+            <button key={i} className={s.text === d.symptom ? 'on' : ''} onClick={() => d.setSymptom(s.text)}>
+              {`예시 ${i + 1}`}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="inputs">
         <button
           className={speech.listening ? 'mic on' : 'mic'}
@@ -61,8 +109,8 @@ export default function SymptomCard({ d, friendly }) {
         className={speech.listening ? 'live' : ''}
         value={d.symptom}
         onChange={(e) => d.setSymptom(e.target.value)}
-        rows={3}
-        placeholder="증상 말하기 또는 입력"
+        rows={friendly ? 2 : 3}
+        placeholder={friendly ? '더 할 말 있으면 말하기 또는 입력' : '증상 말하기 또는 입력'}
       />
       <button className="primary" onClick={d.run} disabled={!d.canRun}>
         {d.busy ? '분석 중…' : friendly ? '진단하기' : 'AI로 진단하기'}

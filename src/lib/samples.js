@@ -91,7 +91,7 @@ export const SAMPLES = [
 export function mockAnalyze(text, image) {
   const t = text || ''
   const hit =
-    SAMPLES.find((s) => s.text === t) ||
+    SAMPLES.find((s) => t.includes(s.text)) ||
     SAMPLES.find((s) => s.keywords.some((k) => t.includes(k))) ||
     SAMPLES[0]
   const r = { ...hit.mock, mock: true }

@@ -13,10 +13,10 @@ export default function Viewer({ selectedId, bilgeSlot = 'bottom_right', view, s
   return (
     <main className="viewer">
       <Canvas camera={{ position: [1, 1.5, 4], fov: 45 }} dpr={[1, 2]}>
-        <color attach="background" args={[light ? '#e6edf4' : '#0d1520']} />
-        <hemisphereLight args={['#dbe8ff', '#1b2633', light ? 1.2 : 0.9]} />
-        <directionalLight position={[5, 8, 5]} intensity={1.3} />
-        <EngineScene glbUrl={GLB_URL} selectedId={selectedId} bilgeSlot={bilgeSlot} view={view} onPick={onPick} />
+        <color attach="background" args={[light ? '#d3dde8' : '#0d1520']} />
+        <hemisphereLight args={['#ffffff', '#3a4654', light ? 0.8 : 0.9]} />
+        <directionalLight position={[5, 8, 5]} intensity={light ? 1.6 : 1.3} />
+        <EngineScene glbUrl={GLB_URL} selectedId={selectedId} bilgeSlot={bilgeSlot} view={view} onPick={onPick} light={light} />
         <OrbitControls makeDefault enablePan={false} minDistance={1.2} maxDistance={30} />
       </Canvas>
 
