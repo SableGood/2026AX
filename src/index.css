@@ -1,21 +1,87 @@
-* { box-sizing: border-box; }
+/* 모바일(세로) 우선. 넓은 화면(PC·가로 태블릿)은 맨 아래 @media 에서 좌우 배치로 바뀝니다. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; }
-body { font-family: system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #0b0f15; color: #e6edf5; }
-.app { display: flex; height: 100%; }
-.panel { width: 340px; padding: 16px; overflow-y: auto; background: #141b25; }
-.panel h1 { font-size: 20px; margin: 0 0 4px; }
-.panel h2 { font-size: 14px; margin: 18px 0 8px; color: #9fb0c4; }
-.status { font-size: 13px; color: #9fb0c4; margin: 0; }
-.buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-button { background: #222d3b; color: #e6edf5; border: 1px solid #33445a; border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+body {
+  font-family: system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  background: #0b0f15; color: #e6edf5; overscroll-behavior: none;
+}
+
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+/* 상단 바 */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  background: #141b25; border-bottom: 1px solid #1f2a38; flex: none;
+}
+.topbar h1 { font-size: 17px; margin: 0; }
+.status { font-size: 12px; color: #9fb0c4; display: flex; align-items: center; gap: 4px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #4a5566; display: inline-block; margin-left: 8px; }
+.dot.on { background: #3fae6b; }
+
+/* 3D 화면: 세로 화면 높이의 약 45% */
+.viewer { position: relative; flex: none; height: 45dvh; min-height: 260px; touch-action: none; }
+.viewer canvas { touch-action: none; }
+.tag {
+  position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px);
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: rgba(12, 18, 27, 0.82); border: 1px solid #2d3b4e; border-radius: 999px;
+  font-size: 13px; pointer-events: none; backdrop-filter: blur(4px);
+}
+.tag small { color: #9fb0c4; }
+.tag em, .result-head em { font-style: normal; font-size: 11px; padding: 2px 7px; border-radius: 999px; color: #fff; }
+.blink { width: 8px; height: 8px; border-radius: 50%; background: #ff3b30; animation: blink 0.9s infinite alternate; }
+@keyframes blink { from { opacity: 1; } to { opacity: 0.2; } }
+.views { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 4px; }
+.views button { padding: 7px 11px; font-size: 12px; background: rgba(20, 27, 37, 0.85); }
+.hint { position: absolute; left: 10px; bottom: 12px; margin: 0; font-size: 10px; color: #6f8197; pointer-events: none; max-width: 45%; }
+.scene-tag {
+  background: rgba(61, 139, 255, 0.85); color: #fff; font-size: 12px; padding: 3px 8px;
+  border-radius: 6px; white-space: nowrap; pointer-events: none;
+}
+
+/* 아래 조작 패널: 남은 높이를 채우고 안에서 스크롤 */
+.panel {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 10px 12px calc(env(safe-area-inset-bottom) + 16px);
+  background: #0f151e; border-top: 1px solid #1f2a38;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.card { background: #141b25; border: 1px solid #1f2a38; border-radius: 12px; padding: 12px; }
+.card h2 { font-size: 14px; margin: 0 0 8px; color: #9fb0c4; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+.chips.scroll::-webkit-scrollbar { display: none; }
+.chips.scroll button { flex: none; }
+.chips.grid2 { display: grid; grid-template-columns: 1fr 1fr; }
+.group { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; border-top: 1px solid #1a2330; }
+.group:first-of-type { border-top: none; }
+.group-name { flex: none; width: 58px; font-size: 11px; color: #7f91a6; padding-top: 10px; }
+
+button {
+  background: #222d3b; color: #e6edf5; border: 1px solid #33445a; border-radius: 8px;
+  min-height: 36px; padding: 7px 12px; font-size: 13px; cursor: pointer; font-family: inherit;
+}
 button.on { background: #c0392b; border-color: #ff5a4a; }
-button.primary { width: 100%; margin-top: 8px; padding: 10px; background: #2d6cdf; border: none; font-size: 15px; }
+button.primary { width: 100%; margin-top: 8px; min-height: 48px; background: #2d6cdf; border: none; font-size: 16px; font-weight: 600; }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
-textarea { width: 100%; margin-top: 8px; background: #0e141c; color: inherit; border: 1px solid #33445a; border-radius: 6px; padding: 8px; font: inherit; }
-pre { background: #0e141c; padding: 8px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; }
-.viewer { flex: 1; }
-@media (max-width: 700px) {
-  .app { flex-direction: column-reverse; }
-  .panel { width: 100%; height: 50%; }
-  .viewer { height: 50%; }
+/* iOS 는 16px 미만 입력창을 탭하면 화면을 확대하므로 16px 유지 */
+textarea {
+  width: 100%; margin-top: 8px; background: #0e141c; color: inherit; border: 1px solid #33445a;
+  border-radius: 8px; padding: 10px; font: inherit; font-size: 16px; resize: vertical;
+}
+
+.result-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; }
+.result p { margin: 8px 0 0; font-size: 14px; line-height: 1.5; }
+.result .action { color: #ffd38a; }
+.result .error { color: #ff8a80; margin: 0; }
+details { margin-top: 8px; font-size: 12px; color: #7f91a6; }
+pre { background: #0e141c; padding: 8px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; color: #c8d4e2; }
+
+/* 넓은 화면: 3D 왼쪽 · 패널 오른쪽 */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  .app { display: grid; grid-template-columns: 1fr 400px; grid-template-rows: auto 1fr; }
+  .topbar { grid-column: 1 / -1; }
+  .viewer { height: auto; }
+  .panel { border-top: none; border-left: 1px solid #1f2a38; }
 }

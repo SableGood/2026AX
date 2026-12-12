@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai'
-import { PART_IDS } from './parts'
+import { PARTS, PART_IDS } from './parts'
 
 // ▼ 모델을 바꾸려면 이 한 줄만 고치면 됩니다. (모델 목록: https://ai.google.dev/gemini-api/docs/models)
 //   Vercel 환경변수 VITE_GEMINI_MODEL 에 값을 넣으면 코드 수정 없이 그 값이 우선 적용됩니다.
@@ -24,13 +24,19 @@ const schema = {
   required: ['part_id', 'severity', 'summary', 'action'],
 }
 
+// 프롬프트에 부품 목록(ID·이름·계통·대표 증상)을 넣어서 parts.js 와 항상 같은 목록을 쓰게 합니다.
+const PART_GUIDE = PARTS.map((p) => `- ${p.id}: ${p.label} [${p.system}] ${p.hint}`).join('\n')
+
 // 증상 텍스트 → 고정 JSON { part_id, severity, summary, action }
 export async function analyzeSymptom(text) {
   if (!ai) throw new Error('VITE_GEMINI_API_KEY 가 설정되지 않았습니다.')
   const res = await ai.models.generateContent({
     model,
     contents:
-      '소형 선박 기관실 엔진 증상입니다. 가장 의심되는 부품 하나를 고르고 한국어로 짧게 답하세요.\n증상: ' +
+      '소형 선박(연안 어선) 기관실의 디젤 엔진 증상입니다. 아래 부품 목록에서 가장 의심되는 부품 하나의 ID를 고르고, ' +
+      'summary(증상 요약)와 action(점검·조치)은 한국어로 짧게 답하세요.\n\n부품 목록:\n' +
+      PART_GUIDE +
+      '\n\n증상: ' +
       text,
     config: { responseMimeType: 'application/json', responseSchema: schema },
   })
