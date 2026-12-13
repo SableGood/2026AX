@@ -1,9 +1,9 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { Vector3 } from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useGLTF } from '@react-three/drei'
 import { BODY_ID, PART_IDS, SLOTS } from '../lib/parts'
 import PlaceholderEngine from './PlaceholderEngine'
+import { FittedPart, GlbModel } from './GlbModels'
 import ShipHull from './ShipHull'
 import { ENGINE_ORIGIN } from './shipLayout'
 
@@ -40,8 +40,11 @@ function Highlighter({ rootRef, selectedId, bilgeSlot, light }) {
     const root = rootRef.current
     if (!root) return
     prepareMaterials(root)
-    const body = root.getObjectByName(BODY_ID)
-    if (body?.material) body.material.opacity = light ? BODY_OPACITY.light : BODY_OPACITY.dark
+    // 본체가 메쉬 여러 개로 나뉜 .glb 도 있어서 이름이 같은 메쉬 전부 적용
+    const opacity = light ? BODY_OPACITY.light : BODY_OPACITY.dark
+    root.traverse((obj) => {
+      if (obj.isMesh && obj.name === BODY_ID) obj.material.opacity = opacity
+    })
 
     const bilge = root.getObjectByName('part_bilge_pump')
     if (bilge && SLOTS[bilgeSlot]) bilge.position.lerp(tmp.set(...SLOTS[bilgeSlot]), 0.15)
@@ -106,12 +109,7 @@ function CameraRig({ rootRef, selectedId, view }) {
   return null
 }
 
-function GlbModel({ url }) {
-  const { scene } = useGLTF(url)
-  return <primitive object={scene} />
-}
-
-export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPick, light }) {
+export default function EngineScene({ source, selectedId, bilgeSlot, view, onPick, light, onReport }) {
   const rootRef = useRef()
 
   // 3D 화면에서 부품을 탭하면 선택 (반투명 본체 뒤에 있는 부품도 골라냄)
@@ -126,13 +124,19 @@ export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPic
     <>
       <ShipHull overview={view === 'ship'} light={light} />
       <group ref={rootRef} position={ENGINE_ORIGIN} onClick={handleClick}>
-        {glbUrl ? (
+        {source?.kind === 'glb' ? (
           <Suspense fallback={null}>
-            <GlbModel url={glbUrl} />
+            <GlbModel url={source.url} onReport={onReport} />
           </Suspense>
         ) : (
           <PlaceholderEngine light={light} />
         )}
+        {source?.kind === 'test' &&
+          source.models.map((m) => (
+            <Suspense key={m.url} fallback={null}>
+              <FittedPart url={m.url} id={m.id} rootRef={rootRef} onFit={(r) => onReport?.({ kind: 'test', ...r })} />
+            </Suspense>
+          ))}
       </group>
       <Highlighter rootRef={rootRef} selectedId={selectedId} bilgeSlot={bilgeSlot} light={light} />
       <CameraRig rootRef={rootRef} selectedId={selectedId} view={view} />

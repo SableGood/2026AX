@@ -25,9 +25,31 @@ Vite + React(JavaScript) · three / @react-three/fiber / drei · Supabase · Gem
 - `src/lib/samples.js` 증상 예시 6개(일상어 라벨) + 샘플 결과 (대회 전 더미 데이터)
 - `src/views/` OwnerView(선주) · ShopView(정비소) · SetupView(점검원)
 
-## Blender .glb 교체
-메쉬 이름을 부품 ID와 똑같이 짓고 Ctrl+A(All Transforms) 후 Export → `public/models/engine.glb` 에 넣고
-`src/App.jsx` 의 `GLB_URL` 을 `'/models/engine.glb'` 로 바꾸면 됩니다.
-엔진 바닥 중심을 원점(0,0,0), 선수 방향을 +X 로 모델링하면 선체 안 기관실 자리에 그대로 들어갑니다.
+## Blender .glb 넣기
+### 바로 확인 (주소 뒤에 붙이기)
+- `?model=test` 더미 .glb 4개를 부품 자리에 끼워 넣기 (나머지 부품은 코드 더미). 연결표: `src/lib/models.js` `TEST_MODELS`
+  - test_1 → engine_body · test_2 → part_water_pump · test_3 → part_fuel_filter · test_4 → part_bilge_pump
+  - 크기·위치는 코드 더미의 같은 부품 자리에 자동 맞춤 (원본 비율 유지)
+- `?glb=/models/파일.glb` 파일 1개를 그대로 로드 → 3D 화면 오른쪽 아래에 메쉬 수 · 부품 ID 일치 수 · 이름 불일치 목록 표시
+- 예: `https://2026ax-lovat.vercel.app/?model=test#/setup`
+
+### Blender 규칙 (점멸 · 탭 선택이 붙는 조건)
+- Outliner 오브젝트 이름 = 부품 ID (대소문자 그대로, 예: `part_water_pump`). 메쉬 데이터 이름은 상관없음
+- 같은 부품 여러 개(분사노즐 4개 등): Blender가 붙이는 `.001` `.002` 그대로 둬도 됨 (앱에서 자동 제거)
+- 부품 ID 아닌 오브젝트(볼트, 브래킷 등)는 아무 이름 가능 → 화면에만 보이고 점멸 없음
+- 단위 m · 엔진 바닥 중심 = 원점(0,0,0)
+- 방향: 선수(앞) = Blender +X, 위 = +Z, 우현 = -Y, 좌현 = +Y (glTF 변환 후 앱 좌표 +x 선수 · +y 위 · +z 우현)
+- 크기 참고(코드 더미): 엔진 본체 1.4 × 0.7 × 0.7 m, 빌지 펌프 0.2 m 내외
+- 내보내기 전 오브젝트 전체 선택 → Ctrl+A → All Transforms
+- File → Export → glTF 2.0 (.glb): Format `glTF Binary (.glb)`, Include `Selected Objects` 또는 전체, Transform `+Y Up` 체크(기본값), Apply Modifiers 체크
+
+### 완성 엔진 교체
+- 모든 부품이 든 .glb 1개를 `public/models/engine.glb` 로 넣기
+- `src/lib/models.js` 의 `ENGINE_GLB` 를 `'/models/engine.glb'` 로 변경 → 코드 더미 대신 사용
+
+### 받은 더미 test_1~4 상태 (12/13)
+- 파일 4개 모두 정상 로드
+- 오브젝트 이름이 전부 `Cube` → 부품 ID 불일치 (`?model=test` 연결표로 임시 해결)
+- 위치 (X -1.09, Y 1.87, Z 3.51) · 크기 2~6 m → 그대로 넣으면 엔진 위 3.5 m 공중에 거대한 상자. 원점 · 실제 크기 기준으로 다시 배치 필요
 
 > PoC 단계라 Gemini 키가 브라우저에 노출됩니다. 공개 전에는 서버(Supabase Edge Function 등)로 옮기세요.

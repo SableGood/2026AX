@@ -201,3 +201,8 @@ details.fold[open] summary { margin-bottom: 8px; }
   .panel { border-top: none; border-left: 1px solid var(--line); }
   .req-list { max-height: 36vh; }
 }
+.model-note {
+  position: absolute; right: 10px; bottom: 52px; margin: 0; max-width: 60%;
+  padding: 4px 8px; border-radius: 6px; background: var(--overlay); border: 1px solid var(--line);
+  font-size: 11px; line-height: 1.4; text-align: right; pointer-events: none; word-break: break-all;
+}
