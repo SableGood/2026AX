@@ -19,6 +19,9 @@ export default function ResultCard({ result, showJson, children }) {
         <b>{partById(result.part_id)?.label ?? result.part_id}</b>
         {sev && <em style={{ background: sev.color }}>위험도 {sev.label}</em>}
       </div>
+      {result.offline && (
+        <p className="note warn offline-note">📵 오프라인 임시 진단 · 기기 내장 예시 기준 (AI 아님) · 연결되면 다시 진단 권장</p>
+      )}
       <p>{result.summary}</p>
 
       {steps.length > 0 && (

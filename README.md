@@ -25,6 +25,13 @@ Vite + React(JavaScript) · three / @react-three/fiber / drei · Supabase · Gem
 - `src/lib/samples.js` 증상 예시 6개(일상어 라벨) + 샘플 결과 (대회 전 더미 데이터)
 - `src/views/` OwnerView(선주) · ShopView(정비소) · SetupView(점검원)
 
+## 오프라인 (PWA)
+- `vite-plugin-pwa` (설정: `vite.config.js`). 배포 후 한 번 열면 앱 화면 · 3D · `public/models/*.glb` 를 기기에 저장 → 비행기 모드에서도 실행
+- 홈 화면 설치: Android 크롬 메뉴 → '홈 화면에 추가' / 아이폰 사파리 공유 → '홈 화면에 추가'
+- 오프라인 동작: 상단 📵 안내 막대, 마지막 진단 결과 다시 열람(`src/lib/offline.js`, localStorage), AI 대신 기기 내장 예시로 '오프라인 임시 진단'(화면에 AI 아님 표시), 정비소 의뢰는 기기에 보관 → 연결되면 자동 전송
+- 새 배포 반영: 앱을 완전히 닫았다 다시 열면 자동 교체 (`registerType: 'autoUpdate'`)
+- 아이콘: `public/icon.svg` 원본 → `pwa-192.png` · `pwa-512.png` · `maskable-512.png` · `apple-touch-icon.png`
+
 ## Blender .glb 교체
 메쉬 이름을 부품 ID와 똑같이 짓고 Ctrl+A(All Transforms) 후 Export → `public/models/engine.glb` 에 넣고
 `src/App.jsx` 의 `GLB_URL` 을 `'/models/engine.glb'` 로 바꾸면 됩니다.

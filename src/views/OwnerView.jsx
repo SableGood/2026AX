@@ -9,31 +9,76 @@ import { SEVERITY } from '../lib/parts'
 import { sendRepairRequest, subscribeRequests, STATUS } from '../lib/requests'
 import { makeThumb } from '../lib/image'
 import { supabase } from '../lib/supabase'
+import { useOnline } from '../hooks/useOnline'
+import { isNetworkError, loadLast, loadPending, saveLast, savePending, timeLabel } from '../lib/offline'
 
 const VESSEL = '샘플호' // 대회 전: 더미 선박명
 
 // 선주 모바일 뷰: 밝은 고대비 기본 · 다크 전환 · 원본 JSON/빌지 위치 숨김 · 전문 부품 버튼 접기
 export default function OwnerView({ dark, toggleTheme }) {
-  const [selectedId, setSelectedId] = useState('part_water_pump')
+  const online = useOnline()
+  // 마지막 진단 (기기 저장) · 통신 두절 시에도 다시 열람
+  const [last] = useState(loadLast)
+  const [savedAt, setSavedAt] = useState(last?.at ?? null)
+  const [selectedId, setSelectedId] = useState(last?.result?.part_id ?? 'part_water_pump')
   const [view, setView] = useState('engine')
-  const [req, setReq] = useState(null) // 보낸 의뢰 { id, status }
+  // 보낸 의뢰 { id, status } · 연결 대기 { pending: true }
+  const [req, setReq] = useState(() => (loadPending() ? { pending: true } : (last?.req ?? null)))
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState(null)
+  const [retry, setRetry] = useState(0) // 자동 전송 재시도 횟수
   const resultRef = useRef(null)
+  const restored = last?.result ?? null // 앱을 다시 열었을 때 불러온 결과
 
-  const d = useDiagnosis((json) => {
-    setSelectedId(json.part_id)
-    setView('engine')
-    setReq(null)
-    setSendError(null)
-  }, '')
+  const d = useDiagnosis(
+    (json, text) => {
+      setSelectedId(json.part_id)
+      setView('engine')
+      setReq(null)
+      setSendError(null)
+      const at = new Date().toISOString()
+      setSavedAt(at)
+      saveLast({ result: json, symptom: text, at, req: null })
+    },
+    '',
+    last?.result ?? null,
+  )
   const r = d.result
   const sev = r && !r.error && r.part_id === selectedId ? SEVERITY[r.severity] : null
 
   // 진단 결과가 나오면 결과 카드로 스크롤
   useEffect(() => {
-    if (r) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [r])
+    if (r && r !== restored) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [r, restored])
+
+  // 의뢰 상태도 마지막 진단과 함께 저장
+  useEffect(() => {
+    const cur = loadLast()
+    if (cur && !req?.pending) saveLast({ ...cur, req })
+  }, [req])
+
+  // 연결 대기 중인 의뢰: 인터넷이 돌아오면 자동 전송
+  useEffect(() => {
+    const p = loadPending()
+    if (!online || !p || !supabase) return
+    let alive = true
+    let timer
+    sendRepairRequest(p)
+      .then((row) => {
+        savePending(null)
+        if (alive) setReq({ id: row.id, status: row.status })
+      })
+      .catch((e) => {
+        if (!alive) return
+        // 신호 약함: 20초 뒤 재시도
+        if (isNetworkError(e)) timer = setTimeout(() => setRetry((n) => n + 1), 20000)
+        else setSendError('자동 전송 실패 · ' + e.message)
+      })
+    return () => {
+      alive = false
+      clearTimeout(timer)
+    }
+  }, [online, retry])
 
   // 보낸 의뢰의 상태 변화(정비소 접수 등) 실시간 수신
   useEffect(() => {
@@ -46,12 +91,19 @@ export default function OwnerView({ dark, toggleTheme }) {
   async function send() {
     setSending(true)
     setSendError(null)
+    let payload = null
     try {
       const thumb = d.photo ? await makeThumb(d.photo.dataUrl) : null
-      const row = await sendRepairRequest({ vessel: VESSEL, symptom: d.fullText, result: r, thumb })
+      payload = { vessel: VESSEL, symptom: d.fullText || last?.symptom, result: r, thumb }
+      if (!navigator.onLine) throw new Error('offline')
+      const row = await sendRepairRequest(payload)
       setReq({ id: row.id, status: row.status })
     } catch (e) {
-      setSendError(e.message)
+      if (payload && isNetworkError(e)) {
+        // 통신 두절: 기기에 보관 → 연결되면 자동 전송
+        savePending({ ...payload, at: new Date().toISOString() })
+        setReq({ pending: true })
+      } else setSendError(e.message)
     } finally {
       setSending(false)
     }
@@ -78,10 +130,17 @@ export default function OwnerView({ dark, toggleTheme }) {
         <SymptomCard d={d} friendly />
 
         <div ref={resultRef} />
+        {r && !r.error && r === restored && savedAt && (
+          <p className="note saved-note">🗂 마지막 진단 · {timeLabel(savedAt)} (기기에 저장됨)</p>
+        )}
         <ResultCard result={r}>
           {r && !r.error && (
             <div className="send">
-              {req ? (
+              {req?.pending ? (
+                <p className="sent" style={{ borderColor: '#8a94a6' }}>
+                  📵 의뢰 보관 중 · 인터넷 연결되면 자동 전송
+                </p>
+              ) : req ? (
                 <p className="sent" style={{ borderColor: STATUS[req.status]?.color }}>
                   {req.status === 'new' && '✅ 정비소에 보냄 · 확인 기다리는 중'}
                   {req.status === 'accepted' && '🛠 정비소 접수 완료 · 연락 예정'}

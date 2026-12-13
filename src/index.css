@@ -57,7 +57,7 @@ button.theme { min-height: 44px; font-size: 16px; font-weight: 700; flex: none; 
 .light .view-tabs { background: #eef1f5; }
 .light .view-tabs a { background: #fff; color: #1f2933; border: 1px solid #8c96a3; }
 .light .view-tabs a.on { background: #0b4fc4; color: #fff; border-color: #0b4fc4; }
-.view-tabs + .topbar { padding-top: 10px; }
+.view-tabs + .topbar, .offline-bar + .topbar { padding-top: 10px; }
 
 /* 3D 화면: 세로 화면 높이의 약 45% */
 .viewer { position: relative; flex: none; height: 45dvh; min-height: 260px; touch-action: none; }
@@ -201,3 +201,13 @@ details.fold[open] summary { margin-bottom: 8px; }
   .panel { border-top: none; border-left: 1px solid var(--line); }
   .req-list { max-height: 36vh; }
 }
+
+/* 오프라인 (PWA) */
+.offline-bar {
+  position: sticky; top: 0; z-index: 20;
+  padding: 8px 12px; background: #5a3a00; color: #ffe2a8;
+  font-size: 14px; font-weight: 700; text-align: center;
+}
+.owner .offline-bar { font-size: 16px; }
+.offline-note { font-weight: 700; }
+.saved-note { margin: 0 0 -4px; }
