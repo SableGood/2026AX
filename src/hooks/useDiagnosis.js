@@ -4,10 +4,11 @@ import { mockAnalyze, SAMPLES } from '../lib/samples'
 import { compressImage } from '../lib/image'
 import { useSpeech } from './useSpeech'
 import { isNetworkError } from '../lib/offline'
+import { langByCode } from '../lib/i18n'
 
 // 통신 두절 시: 기기에 내장된 증상 예시로 임시 진단 (AI 아님 · 화면에 표시)
-async function offlineAnalyze(text, photo) {
-  const r = await mockAnalyze(text, photo)
+async function offlineAnalyze(text, photo, lang) {
+  const r = await mockAnalyze(text, photo, lang)
   return { ...r, mock: false, offline: true, visual_finding: photo ? '오프라인 · 사진 판독 불가' : r.visual_finding }
 }
 
@@ -17,7 +18,8 @@ export const MOCK_MODE = forceMock || !geminiReady
 
 // 증상 입력(글·음성·사진) → AI 진단 결과. 선주 화면 · 점검원 화면 공용
 // initialText: 점검원 화면은 예시 1을 미리 채움, 선주 화면은 빈칸 + '증상 선택'
-export function useDiagnosis(onResult, initialText = SAMPLES[0].text, initialResult = null) {
+// lang: 선원 언어 (음성 인식 언어 + AI 결과 번역)
+export function useDiagnosis(onResult, initialText = SAMPLES[0].text, initialResult = null, lang = 'ko') {
   const [symptom, setSymptom] = useState(initialText)
   const [picked, setPicked] = useState([]) // 선택한 고정 증상 인덱스 (중복 선택)
   const [result, setResult] = useState(initialResult)
@@ -26,7 +28,7 @@ export function useDiagnosis(onResult, initialText = SAMPLES[0].text, initialRes
   const [photoBusy, setPhotoBusy] = useState(false)
   const [photoError, setPhotoError] = useState(null)
   const fileRef = useRef(null)
-  const speech = useSpeech(setSymptom)
+  const speech = useSpeech(setSymptom, langByCode(lang).speech)
 
   function togglePick(i) {
     setPicked((cur) => (cur.includes(i) ? cur.filter((x) => x !== i) : [...cur, i].sort((a, b) => a - b)))
@@ -41,14 +43,14 @@ export function useDiagnosis(onResult, initialText = SAMPLES[0].text, initialRes
     try {
       if (speech.listening) speech.stop()
       let json
-      if (MOCK_MODE) json = await mockAnalyze(fullText, photo)
-      else if (!navigator.onLine) json = await offlineAnalyze(fullText, photo)
+      if (MOCK_MODE) json = await mockAnalyze(fullText, photo, lang)
+      else if (!navigator.onLine) json = await offlineAnalyze(fullText, photo, lang)
       else {
         try {
-          json = await analyzeSymptom(fullText, photo)
+          json = await analyzeSymptom(fullText, photo, lang)
         } catch (e) {
           if (!isNetworkError(e)) throw e
-          json = await offlineAnalyze(fullText, photo)
+          json = await offlineAnalyze(fullText, photo, lang)
         }
       }
       setResult(json)

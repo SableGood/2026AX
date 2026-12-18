@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-// 브라우저 내장 음성 인식(Web Speech API), ko-KR.
+// 브라우저 내장 음성 인식(Web Speech API). 기본 ko-KR, 선원 언어 선택 시 en-US · vi-VN · id-ID
 // 지원: Chrome(안드로이드·PC), Edge, iOS Safari 14.5+
 // 미지원: 카카오톡 인앱 브라우저, Firefox 등 → supported=false
 //
@@ -39,7 +39,7 @@ export function mergeResults(pieces) {
 
 // onText(전체 텍스트): 말하는 도중에도 계속 호출 → 입력창 실시간 갱신
 // start(baseText): 녹음 시작 시 입력창에 있던 글 뒤에 이어 붙임
-export function useSpeech(onText) {
+export function useSpeech(onText, lang = 'ko-KR') {
   const [listening, setListening] = useState(false)
   const [error, setError] = useState(null)
   const recRef = useRef(null)
@@ -60,7 +60,7 @@ export function useSpeech(onText) {
 
   function session() {
     const rec = new Recognition()
-    rec.lang = 'ko-KR'
+    rec.lang = lang
     rec.interimResults = true // 중간 결과 → 실시간 표시
     rec.continuous = !IS_ANDROID
     rec.maxAlternatives = 1

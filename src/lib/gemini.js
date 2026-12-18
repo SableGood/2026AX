@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai'
 import { PARTS, PART_IDS } from './parts'
+import { langByCode } from './i18n'
 
 // ▼ 모델을 바꾸려면 이 한 줄만 고치면 됩니다. (모델 목록: https://ai.google.dev/gemini-api/docs/models)
 //   Vercel 환경변수 VITE_GEMINI_MODEL 에 값을 넣으면 코드 수정 없이 그 값이 우선 적용됩니다.
@@ -31,11 +32,43 @@ const schema = {
   propertyOrdering: ['part_id', 'severity', 'summary', 'visual_finding', 'emergency_steps', 'action', 'required_parts'],
 }
 
+// 선원 언어 결과 (한국어 외 언어 선택 시 스키마에 추가)
+// crew: 선원이 읽을 번역 · symptom_ko: 선원 입력 증상의 한국어 번역 (선장·정비소용)
+function schemaFor(lang) {
+  if (lang === 'ko') return schema
+  return {
+    ...schema,
+    properties: {
+      ...schema.properties,
+      symptom_ko: { type: Type.STRING },
+      crew: {
+        type: Type.OBJECT,
+        properties: {
+          summary: { type: Type.STRING },
+          emergency_steps: { type: Type.ARRAY, items: { type: Type.STRING }, minItems: '3', maxItems: '3' },
+          action: { type: Type.STRING },
+        },
+        required: ['summary', 'emergency_steps', 'action'],
+      },
+    },
+    required: [...schema.required, 'symptom_ko', 'crew'],
+    propertyOrdering: [...schema.propertyOrdering, 'symptom_ko', 'crew'],
+  }
+}
+
+const arr = (a, n) => (Array.isArray(a) ? a.filter(Boolean).slice(0, n) : [])
+
 // 응답 정리: 배열 길이·빈 값 보정 (모델이 형식을 어겨도 화면이 깨지지 않게)
-export function normalizeResult(r) {
-  const steps = Array.isArray(r.emergency_steps) ? r.emergency_steps.filter(Boolean).slice(0, 3) : []
+export function normalizeResult(r, lang = 'ko') {
+  const steps = arr(r.emergency_steps, 3)
+  const crew =
+    lang !== 'ko' && r.crew
+      ? { summary: r.crew.summary || '', emergency_steps: arr(r.crew.emergency_steps, 3), action: r.crew.action || '' }
+      : null
   return {
     ...r,
+    crew,
+    crew_lang: crew ? lang : null,
     visual_finding: r.visual_finding || '사진 없음',
     emergency_steps: steps,
     required_parts: Array.isArray(r.required_parts) ? r.required_parts.filter(Boolean).slice(0, 5) : [],
@@ -48,8 +81,16 @@ const PART_GUIDE = PARTS.map((p) => `- ${p.id}: ${p.label} [${p.system}] ${p.hin
 // 증상 텍스트(+ 사진) → 고정 JSON
 // { part_id, severity, summary, visual_finding, emergency_steps[3], action, required_parts[] }
 // image: compressImage() 결과 { mimeType, base64 } (없으면 텍스트만 보냄)
-export async function analyzeSymptom(text, image = null) {
+// lang: 선원 언어 코드 (ko · en · vi · id). ko 외: 기본 필드는 한국어, crew 에 선원 언어 번역
+export async function analyzeSymptom(text, image = null, lang = 'ko') {
   if (!ai) throw new Error('VITE_GEMINI_API_KEY 가 설정되지 않았습니다.')
+  const L = langByCode(lang)
+  const crewGuide =
+    lang === 'ko'
+      ? ''
+      : `\n증상은 외국인 선원이 ${L.name}(${L.label}) 또는 한국어로 입력. 위 필드는 모두 한국어(선장·정비소용).\n` +
+        `- symptom_ko: 입력 증상을 한국어로 자연스럽게 번역 1~2문장\n` +
+        `- crew: summary · emergency_steps(3단계, 같은 순서) · action 을 ${L.name}(${L.label})로 번역. 쉬운 말, 짧게\n`
   const prompt =
     '소형 선박(연안 어선) 기관실의 디젤 엔진 증상입니다. 아래 부품 목록에서 가장 의심되는 부품 하나의 ID를 고르세요.\n' +
     '모든 문장은 한국어, 전문용어 대신 고령 선주도 알아듣는 쉬운 말, 짧은 개조식으로 쓰세요.\n' +
@@ -62,6 +103,7 @@ export async function analyzeSymptom(text, image = null) {
     '- action: 정비소가 할 점검·수리 내용 1문장\n' +
     '- required_parts: 정비소가 미리 챙길 교체 부품·소모품 1~3개 (예: "임펠러 1개")' +
     (image ? '\n첨부한 사진(기관실·부품 사진)도 함께 판단하세요.' : '') +
+    crewGuide +
     '\n\n부품 목록:\n' +
     PART_GUIDE +
     '\n\n증상: ' +
@@ -71,7 +113,7 @@ export async function analyzeSymptom(text, image = null) {
   const res = await ai.models.generateContent({
     model,
     contents: [{ role: 'user', parts }],
-    config: { responseMimeType: 'application/json', responseSchema: schema },
+    config: { responseMimeType: 'application/json', responseSchema: schemaFor(lang) },
   })
-  return normalizeResult(JSON.parse(res.text))
+  return normalizeResult(JSON.parse(res.text), lang)
 }
