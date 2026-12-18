@@ -60,9 +60,9 @@ export default function ShopView() {
   }
 
   return (
-    <div className="app pro shop">
+    <div className="app pro shop light staff">
       <TopNav title="정비소 의뢰 수신" />
-      <Viewer selectedId={active?.part_id} view={view} setView={setView} onPick={() => {}} sev={sev} hint={false} />
+      <Viewer selectedId={active?.part_id} view={view} setView={setView} onPick={() => {}} sev={sev} hint={false} light />
       <section className="panel">
         {!supabase && <p className="note warn">DB 미연결 · VITE_SUPABASE_URL / KEY 확인</p>}
         {error && <p className="note warn">{error}</p>}
@@ -70,7 +70,7 @@ export default function ShopView() {
 
         <div className="card">
           <h2>의뢰 목록 · 실시간 ({rows.length})</h2>
-          {rows.length === 0 && <p className="note">아직 의뢰 없음 · 선주 화면에서 '정비소 의뢰하기'</p>}
+          {rows.length === 0 && <p className="note">아직 의뢰 없음 · 선주 화면에서 '정비소 견적 요청'</p>}
           <ul className="req-list">
             {rows.map((r) => (
               <li key={r.id}>

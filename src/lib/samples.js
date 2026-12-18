@@ -7,6 +7,7 @@ export const SAMPLES = [
     text: '엔진 온도가 계속 올라가고 냉각수 배출구에서 물이 약하게 나와요',
     mock: {
       part_id: 'part_water_pump',
+      sail: 'check',
       severity: 'high',
       summary: '냉각수 펌프 임펠러 마모 의심 · 엔진 과열 진행 중',
       visual_finding: '사진 없음',
@@ -21,6 +22,7 @@ export const SAMPLES = [
     text: '시동은 걸리는데 출력이 떨어지고 검은 연기가 나요',
     mock: {
       part_id: 'part_fuel_injector',
+      sail: 'check',
       severity: 'medium',
       summary: '연료 분사노즐 불량 의심 · 연료가 덜 타서 검은 연기',
       visual_finding: '사진 없음',
@@ -35,6 +37,7 @@ export const SAMPLES = [
     text: '기관실 바닥에 물이 차오르는데 밖으로 안 빠져요',
     mock: {
       part_id: 'part_bilge_pump',
+      sail: 'stop',
       severity: 'high',
       summary: '빌지 펌프 작동 불량 · 기관실 침수 위험',
       visual_finding: '사진 없음',
@@ -49,6 +52,7 @@ export const SAMPLES = [
     text: '시동 버튼을 누르면 딸깍 소리만 나고 엔진이 안 돌아요',
     mock: {
       part_id: 'part_starter_motor',
+      sail: 'stop',
       severity: 'medium',
       summary: '시동 모터 불량 의심 · 배터리는 정상 가능성',
       visual_finding: '사진 없음',
@@ -63,6 +67,7 @@ export const SAMPLES = [
     text: '전진에서 후진으로 바꿀 때 덜컹거리고 힘이 안 걸려요',
     mock: {
       part_id: 'part_gearbox',
+      sail: 'check',
       severity: 'medium',
       summary: '감속기 클러치 미끄러짐 의심',
       visual_finding: '사진 없음',
@@ -77,6 +82,7 @@ export const SAMPLES = [
     text: '프로펠러 축 들어가는 곳에서 물이 계속 새요',
     mock: {
       part_id: 'part_stern_gland',
+      sail: 'check',
       severity: 'high',
       summary: '선미관 그랜드패킹 마모 · 누수 과다',
       visual_finding: '사진 없음',

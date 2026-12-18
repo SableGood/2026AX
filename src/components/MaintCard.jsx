@@ -3,16 +3,16 @@ import { getSchedule, markDone } from '../lib/maintenance'
 
 // 교체·점검주기 알림: 지남 · 임박 항목 먼저, D-day 배지, '완료' 누르면 다음 주기 시작
 // bare: 팝업 안 (카드 테두리 · 제목 없음) · onChange: 완료 기록 후 목록 전달 (헤더 배지 갱신)
-export default function MaintCard({ t, lang, bare, onChange }) {
-  const [list, setList] = useState(getSchedule)
+export default function MaintCard({ t, lang, code, bare, onChange }) {
+  const [list, setList] = useState(() => getSchedule(code))
   const [all, setAll] = useState(Boolean(bare))
   const [doneId, setDoneId] = useState(null)
   const urgent = list.filter((m) => m.level !== 'ok').length
   const shown = all ? list : list.slice(0, 3)
 
   function done(id) {
-    markDone(id)
-    const next = getSchedule()
+    markDone(code, id)
+    const next = getSchedule(code)
     setList(next)
     onChange?.(next)
     setDoneId(id)

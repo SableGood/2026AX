@@ -19,6 +19,8 @@ const schema = {
   properties: {
     part_id: { type: Type.STRING, enum: PART_IDS },
     severity: { type: Type.STRING, enum: ['low', 'medium', 'high'] },
+    // 운항 판단 (신호등): go 운항 지장 없음 · check 정비소 점검 필요 · stop 운항 불가·견인 필요
+    sail: { type: Type.STRING, enum: ['go', 'check', 'stop'] },
     summary: { type: Type.STRING },
     action: { type: Type.STRING },
     // 사진 판독 소견 (사진 없으면 '사진 없음')
@@ -28,8 +30,8 @@ const schema = {
     // 정비소가 미리 챙길 부품·소모품 (예: '임펠러 1개')
     required_parts: { type: Type.ARRAY, items: { type: Type.STRING }, maxItems: '5' },
   },
-  required: ['part_id', 'severity', 'summary', 'action', 'visual_finding', 'emergency_steps', 'required_parts'],
-  propertyOrdering: ['part_id', 'severity', 'summary', 'visual_finding', 'emergency_steps', 'action', 'required_parts'],
+  required: ['part_id', 'severity', 'sail', 'summary', 'action', 'visual_finding', 'emergency_steps', 'required_parts'],
+  propertyOrdering: ['part_id', 'severity', 'sail', 'summary', 'visual_finding', 'emergency_steps', 'action', 'required_parts'],
 }
 
 // 선원 언어 결과 (한국어 외 언어 선택 시 스키마에 추가)
@@ -56,6 +58,9 @@ function schemaFor(lang) {
   }
 }
 
+// 운항 판단 보정 (예전 결과 · 모델 누락 시 위험도로 추정)
+export const sailOf = (r) => (['go', 'check', 'stop'].includes(r?.sail) ? r.sail : r?.severity === 'low' ? 'go' : 'check')
+
 const arr = (a, n) => (Array.isArray(a) ? a.filter(Boolean).slice(0, n) : [])
 
 // 응답 정리: 배열 길이·빈 값 보정 (모델이 형식을 어겨도 화면이 깨지지 않게)
@@ -67,6 +72,7 @@ export function normalizeResult(r, lang = 'ko') {
       : null
   return {
     ...r,
+    sail: sailOf(r),
     crew,
     crew_lang: crew ? lang : null,
     visual_finding: r.visual_finding || '사진 없음',
@@ -94,6 +100,8 @@ export async function analyzeSymptom(text, image = null, lang = 'ko') {
   const prompt =
     '소형 선박(연안 어선) 기관실의 디젤 엔진 증상입니다. 아래 부품 목록에서 가장 의심되는 부품 하나의 ID를 고르세요.\n' +
     '모든 문장은 한국어, 전문용어 대신 고령 선주도 알아듣는 쉬운 말, 짧은 개조식으로 쓰세요.\n' +
+    '- sail: 운항 판단. go = 운항 지장 없음(다음 입항 때 점검), check = 저속 귀항 가능하나 정비소 점검 필요, ' +
+    'stop = 운항 불가·견인 필요(시동 불가, 침수, 추진 불가, 화재 위험 등)\n' +
     '- summary: 증상 요약 1문장\n' +
     '- visual_finding: 사진에서 보이는 누유·부식·파손·벨트 상태 등 판독 소견 1~2문장' +
     (image ? '' : ' (사진이 없으므로 정확히 "사진 없음")') +

@@ -22,9 +22,10 @@ function write(key, value) {
   }
 }
 
-// { result, symptom, at, req? }
-export const loadLast = () => read(LAST_KEY)
-export const saveLast = (v) => write(LAST_KEY, v)
+// { result, symptom, at, req? } · 선박별 저장 (code 없으면 예전 키)
+const lastKey = (code) => (code ? LAST_KEY + ':' + code : LAST_KEY)
+export const loadLast = (code) => read(lastKey(code))
+export const saveLast = (v, code) => write(lastKey(code), v)
 
 // { vessel, symptom, result, thumb, at }
 export const loadPending = () => read(PENDING_KEY)
