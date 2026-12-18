@@ -28,7 +28,11 @@ export const saveLang = (c) => {
 }
 
 const KO = {
-  status: { ok: '출항 OK', warn: '점검 필요', stop: '출항 전 정비' },
+  status: { ok: '운항 OK', warn: '점검 필요', stop: '운항 불가' },
+  sail: { go: '운항 지장 없음', check: '정비소 점검 필요', stop: '운항 불가 · 견인 필요' },
+  call122: '📞 해경 122',
+  why: '이유',
+  more: (n) => `외 ${n}건`,
   suspect: (p) => `${p} 이상 의심`,
   nextCheck: '다음 점검',
   repaired: '수리 완료',
@@ -99,7 +103,11 @@ const KO = {
 }
 
 const EN = {
-  status: { ok: 'Good to go', warn: 'Check needed', stop: 'Fix before sailing' },
+  status: { ok: 'Good to go', warn: 'Check needed', stop: 'Do not sail' },
+  sail: { go: 'OK to sail', check: 'Needs shop check', stop: 'Cannot sail · tow needed' },
+  call122: '📞 Coast Guard 122',
+  why: 'Why',
+  more: (n) => `+${n} more`,
   suspect: (p) => `${p} problem`,
   nextCheck: 'Next check',
   repaired: 'Repaired',
@@ -169,7 +177,11 @@ const EN = {
 }
 
 const VI = {
-  status: { ok: 'Đi biển OK', warn: 'Cần kiểm tra', stop: 'Sửa trước khi đi' },
+  status: { ok: 'Đi biển OK', warn: 'Cần kiểm tra', stop: 'Không đi được' },
+  sail: { go: 'Chạy được', check: 'Cần xưởng kiểm tra', stop: 'Không chạy được · cần kéo' },
+  call122: '📞 Cảnh sát biển 122',
+  why: 'Lý do',
+  more: (n) => `+${n} việc`,
   suspect: (p) => `Nghi ${p} hỏng`,
   nextCheck: 'Lần kiểm tra tới',
   repaired: 'Đã sửa',
@@ -239,7 +251,11 @@ const VI = {
 }
 
 const ID = {
-  status: { ok: 'Siap melaut', warn: 'Perlu dicek', stop: 'Perbaiki dulu' },
+  status: { ok: 'Siap melaut', warn: 'Perlu dicek', stop: 'Tidak bisa jalan' },
+  sail: { go: 'Aman jalan', check: 'Perlu cek bengkel', stop: 'Tidak bisa jalan · perlu ditarik' },
+  call122: '📞 Coast Guard 122',
+  why: 'Alasan',
+  more: (n) => `+${n} lagi`,
   suspect: (p) => `${p} bermasalah`,
   nextCheck: 'Cek berikutnya',
   repaired: 'Sudah diperbaiki',

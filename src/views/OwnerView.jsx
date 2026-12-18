@@ -5,7 +5,8 @@ import { MOCK_MODE, useDiagnosis } from '../hooks/useDiagnosis'
 import { partById, SEVERITY } from '../lib/parts'
 import { dict, LANGS, langByCode, loadLang, partLabel, saveLang } from '../lib/i18n'
 import { lastInspection } from '../lib/maintenance'
-import { LIGHT_COLOR, vesselStatus } from '../lib/status'
+import { LIGHT_COLOR, SAIL_LEVEL, vesselStatus } from '../lib/status'
+import { sailOf } from '../lib/gemini'
 import { sendRepairRequest, subscribeRequests, STATUS } from '../lib/requests'
 import { makeThumb } from '../lib/image'
 import { supabase } from '../lib/supabase'
@@ -26,9 +27,10 @@ const LIGHT_ICON = { ok: '🟢', warn: '🟡', stop: '🔴' }
 const dateLabel = (iso) => new Date(iso).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })
 
 // 선주 화면 (/v/{선박코드}) · NFC 태그 · 점검원 링크 · 북마크로 바로 진입
-//  홈: 배탈이 + 내 배 상태 신호등(출항 OK / 점검 필요 / 출항 전 정비) + 🎤 이상해요 · 📷 사진
+//  홈: 배탈이 + 내 배 상태 신호등(운항 OK / 점검 필요 / 운항 불가) + 🎤 이상해요 · 📷 사진
+//      신호등 누르면 이유 전체 (진단 + 점검·교체 일정, 기존 알림 통합)
 //  결과: 상단 1/3 3D 부품 위치 · 한 줄 설명 · 지금 할 일 3개 · 하단 고정 정비소 견적 요청
-//  헤더: 🔔 점검·교체 알림 · 🌐 언어 (팝업)
+//  헤더: 🌐 언어 (팝업)
 export default function OwnerView({ vessel }) {
   const code = vessel.code
   const online = useOnline()
@@ -80,7 +82,6 @@ export default function OwnerView({ vessel }) {
   // 신호등: 점검 주기 + 마지막 진단(수리 완료 전까지)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const st = vesselStatus(code, last ? { ...last, req } : null)
-  const urgent = st.sched.filter((m) => m.level !== 'ok').length
   const inspected = lastInspection(code)
   void tick
 
@@ -163,16 +164,18 @@ export default function OwnerView({ vessel }) {
     setScreen('home')
   }
 
-  // 신호등 이유 한 줄
-  const reason = st.diag
-    ? req?.status === 'accepted'
-      ? `${t.suspect(pName(partById(st.diag.part_id)))} · 🛠 ${t.sentAccepted}`
-      : t.suspect(pName(partById(st.diag.part_id)))
-    : st.maint
-      ? `${st.maint.label[lang] ?? st.maint.label.ko} · ${t.dday(st.maint.dday)}`
-      : st.next
-        ? `${t.nextCheck} · ${st.next.label[lang] ?? st.next.label.ko} ${t.dday(st.next.dday)}`
-        : ''
+  // 신호등 이유 (한 줄 + 외 N건) · 누르면 전체 목록
+  const reasonText = (x) =>
+    x.kind === 'diag'
+      ? t.suspect(pName(partById(x.diag.part_id))) + (req?.status === 'accepted' ? ` · 🛠 ${t.sentAccepted}` : '')
+      : `${x.maint.label[lang] ?? x.maint.label.ko} · ${t.dday(x.maint.dday)}`
+  const reason = st.reasons.length
+    ? reasonText(st.reasons[0])
+    : st.next
+      ? `${t.nextCheck} · ${st.next.label[lang] ?? st.next.label.ko} ${t.dday(st.next.dday)}`
+      : ''
+  const moreN = st.reasons.length - 1
+  const sail = ok ? sailOf(r) : null
 
   const header = (
     <header className="o-top">
@@ -189,9 +192,6 @@ export default function OwnerView({ vessel }) {
           {vessel.ton}t · {vessel.port}
         </small>
       </div>
-      <button className="o-icon" onClick={() => setSheet('maint')} aria-label={t.maint}>
-        🔔{urgent > 0 && <b className="o-badge">{urgent}</b>}
-      </button>
       <button className="o-icon lang" onClick={() => setSheet('lang')} aria-label={t.langPick}>
         🌐<span>{lang.toUpperCase()}</span>
       </button>
@@ -205,19 +205,15 @@ export default function OwnerView({ vessel }) {
 
       {screen === 'home' ? (
         <main className="o-home">
-          <section className={'light-card ' + st.level} style={{ '--lc': LIGHT_COLOR[st.level] }}>
+          <button className={'light-card ' + st.level} style={{ '--lc': LIGHT_COLOR[st.level] }} onClick={() => setSheet('light')}>
             <img src="/vetali.webp" alt="배탈이" className={'o-mascot' + (d.busy ? ' thinking' : '')} />
             <div className="light-text">
               <span className="light-dot">{LIGHT_ICON[st.level]}</span>
               <b>{t.status[st.level]}</b>
               <small>{reason}</small>
+              {moreN > 0 && <em className="light-n">{t.more(moreN)} ›</em>}
             </div>
-            {st.diag && (
-              <button className="light-more" onClick={() => setScreen('result')}>
-                ›
-              </button>
-            )}
-          </section>
+          </button>
 
           <div className="o-actions">
             <button className="o-big mic" onClick={d.toggleMic} disabled={!d.speech.supported || d.busy}>
@@ -266,10 +262,10 @@ export default function OwnerView({ vessel }) {
               partName={pName}
             />
             <section className="o-result">
+              <div className={'o-verdict ' + SAIL_LEVEL[sail]} style={{ '--lc': LIGHT_COLOR[SAIL_LEVEL[sail]] }}>
+                {LIGHT_ICON[SAIL_LEVEL[sail]]} {t.sail[sail]}
+              </div>
               <div className="o-diag">
-                <span className="o-sev" style={{ background: sevOf(r.severity)?.color }}>
-                  {sevOf(r.severity)?.label}
-                </span>
                 <b>{pName(part) ?? r.part_id}</b>
               </div>
               {r.offline && <p className="o-err">📵 오프라인 임시 진단 (AI 아님)</p>}
@@ -288,7 +284,7 @@ export default function OwnerView({ vessel }) {
                 <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>
               )}
             </section>
-            <div className="o-cta-bar">
+            <div className={'o-cta-bar' + (sail === 'stop' ? ' two' : '')}>
               {req?.pending ? (
                 <p className="o-sent">📵 {t.pending}</p>
               ) : req ? (
@@ -305,6 +301,11 @@ export default function OwnerView({ vessel }) {
                 <button className="o-cta" onClick={send} disabled={sending || !supabase}>
                   {sending ? t.sending : supabase ? '📨 ' + t.quote : t.noShop}
                 </button>
+              )}
+              {sail === 'stop' && (
+                <a className="o-122" href="tel:122">
+                  {t.call122}
+                </a>
               )}
               {sendError && <p className="o-err">{sendError}</p>}
             </div>
@@ -330,7 +331,13 @@ export default function OwnerView({ vessel }) {
         <div className="sheet-backdrop" onClick={() => setSheet(null)}>
           <div className="sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-head">
-              <b>{sheet === 'lang' ? '🌐 ' + t.langPick : sheet === 'maint' ? '🔔 ' + t.maint : '📷 ' + t.photoGot}</b>
+              <b>
+                {sheet === 'lang'
+                  ? '🌐 ' + t.langPick
+                  : sheet === 'light'
+                    ? `${LIGHT_ICON[st.level]} ${t.status[st.level]}`
+                    : '📷 ' + t.photoGot}
+              </b>
               <button className="o-icon" onClick={() => setSheet(null)} aria-label={t.close}>
                 ✕
               </button>
@@ -352,7 +359,24 @@ export default function OwnerView({ vessel }) {
                 ))}
               </div>
             )}
-            {sheet === 'maint' && <MaintCard t={t} lang={lang} code={code} bare onChange={() => setTick((n) => n + 1)} />}
+            {sheet === 'light' && (
+              <>
+                {st.diag && (
+                  <button
+                    className={'diag-row ' + SAIL_LEVEL[sailOf(st.diag)]}
+                    onClick={() => {
+                      setSheet(null)
+                      setScreen('result')
+                    }}
+                  >
+                    <span>{LIGHT_ICON[SAIL_LEVEL[sailOf(st.diag)]]}</span>
+                    <b>{reasonText({ kind: 'diag', diag: st.diag })}</b>
+                    <small>{t.sail[sailOf(st.diag)]} ›</small>
+                  </button>
+                )}
+                <MaintCard t={t} lang={lang} code={code} bare onChange={() => setTick((n) => n + 1)} />
+              </>
+            )}
             {sheet === 'photo' && (
               <div className="photo-sheet">
                 {d.photoBusy && <p>{t.photoBusy}</p>}
