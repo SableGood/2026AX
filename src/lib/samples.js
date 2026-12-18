@@ -87,14 +87,65 @@ export const SAMPLES = [
   },
 ]
 
+// 샘플 결과의 선원 언어 번역 (SAMPLES 순서 · AI 번역 초안)
+// 외국어 키워드: 선원 언어로 입력해도 샘플 매칭
+const MOCK_TR = [
+  {
+    keywords: ['no water', 'overheat', 'không ra nước', 'nóng máy', 'air tidak keluar', 'panas'],
+    en: { summary: 'Water pump impeller worn · engine overheating', emergency_steps: ['Lower RPM and idle', 'Check sea water valve is open', 'If temperature keeps rising, stop engine and call shop'] },
+    vi: { summary: 'Cánh bơm nước bị mòn · máy đang quá nóng', emergency_steps: ['Giảm ga, chạy không tải', 'Kiểm tra van hút nước biển đang mở', 'Nhiệt độ vẫn tăng thì tắt máy, gọi xưởng'] },
+    id: { summary: 'Impeler pompa air aus · mesin kepanasan', emergency_steps: ['Turunkan RPM, mesin idle', 'Cek katup air laut terbuka', 'Suhu terus naik: matikan mesin, hubungi bengkel'] },
+  },
+  {
+    keywords: ['black smoke', 'khói đen', 'asap hitam'],
+    en: { summary: 'Fuel injector problem · fuel not burning fully', emergency_steps: ['Keep RPM under half', 'Check fuel filter bowl for water or dirt', 'Return to nearest port slowly'] },
+    vi: { summary: 'Kim phun có vấn đề · nhiên liệu cháy không hết', emergency_steps: ['Giữ ga dưới một nửa', 'Xem cốc lọc dầu có nước, cặn không', 'Chạy chậm về cảng gần nhất'] },
+    id: { summary: 'Injektor bermasalah · bahan bakar tidak terbakar sempurna', emergency_steps: ['RPM di bawah setengah', 'Cek gelas filter solar ada air/kotoran', 'Pelan-pelan kembali ke pelabuhan terdekat'] },
+  },
+  {
+    keywords: ['bilge', 'flood', 'ngập', 'nước vào', 'air masuk', 'banjir'],
+    en: { summary: 'Bilge pump not working · risk of flooding', emergency_steps: ['Check bilge pump switch and fuse', 'Bail water out by hand pump or bucket', 'If water keeps rising, call Coast Guard 122'] },
+    vi: { summary: 'Bơm la canh hỏng · nguy cơ ngập buồng máy', emergency_steps: ['Kiểm tra công tắc, cầu chì bơm', 'Tát nước bằng bơm tay hoặc xô', 'Nước vẫn dâng thì gọi Cảnh sát biển 122'] },
+    id: { summary: 'Pompa bilga mati · bahaya ruang mesin kebanjiran', emergency_steps: ['Cek saklar dan sekring pompa', 'Kuras air pakai pompa tangan/ember', 'Air terus naik: hubungi Coast Guard 122'] },
+  },
+  {
+    keywords: ["won't start", 'start', 'click', 'không nổ', 'tidak hidup', 'starter'],
+    en: { summary: 'Starter motor problem · battery may be OK', emergency_steps: ['Check battery terminals are tight and clean', 'Check dashboard lights turn on', 'Try 2–3 times, then ask for a tow'] },
+    vi: { summary: 'Mô tơ đề có vấn đề · ắc quy có thể vẫn tốt', emergency_steps: ['Kiểm tra cọc ắc quy chặt, không gỉ', 'Xem đèn bảng điều khiển có sáng', 'Thử 2–3 lần, không được thì gọi kéo'] },
+    id: { summary: 'Motor starter bermasalah · aki mungkin normal', emergency_steps: ['Cek terminal aki kencang dan bersih', 'Cek lampu panel menyala', 'Coba 2–3 kali, lalu minta ditarik'] },
+  },
+  {
+    keywords: ['gear', 'clunk', 'số', 'giật', 'gigi', 'kopling'],
+    en: { summary: 'Gearbox clutch slipping', emergency_steps: ['Wait 2 sec in neutral, then shift slowly', 'Run at low speed only', 'Check gearbox oil level and color'] },
+    vi: { summary: 'Ly hợp hộp số bị trượt', emergency_steps: ['Dừng ở số 0 hai giây rồi vào số từ từ', 'Chỉ chạy tốc độ thấp', 'Kiểm tra mức và màu dầu hộp số'] },
+    id: { summary: 'Kopling gearbox selip', emergency_steps: ['Tunggu 2 detik di netral, lalu pindah pelan', 'Jalan pelan saja', 'Cek level dan warna oli gearbox'] },
+  },
+  {
+    keywords: ['shaft', 'leak', 'trục', 'rò', 'poros', 'bocor'],
+    en: { summary: 'Stern gland packing worn · too much leaking', emergency_steps: ['Tighten gland nut half a turn only', 'Check bilge pump is running', 'If water keeps rising, return slowly / call 122'] },
+    vi: { summary: 'Tết chèn trục bị mòn · rò nước nhiều', emergency_steps: ['Chỉ siết ốc hộp kín nửa vòng', 'Kiểm tra bơm la canh đang chạy', 'Nước vẫn tăng thì chạy chậm về / gọi 122'] },
+    id: { summary: 'Paking poros aus · bocor terlalu banyak', emergency_steps: ['Kencangkan mur paking setengah putaran saja', 'Cek pompa bilga menyala', 'Air terus naik: pulang pelan / hubungi 122'] },
+  },
+]
+
 // 키워드로 가장 가까운 샘플 결과 고르기 (못 찾으면 첫 번째)
-export function mockAnalyze(text, image) {
+// lang: 선원 언어 (ko 외) → crew 필드에 번역 결과 · symptom_ko 에 한국어 증상
+export function mockAnalyze(text, image, lang = 'ko') {
   const t = text || ''
-  const hit =
-    SAMPLES.find((s) => t.includes(s.text)) ||
-    SAMPLES.find((s) => s.keywords.some((k) => t.includes(k))) ||
-    SAMPLES[0]
+  const low = t.toLowerCase()
+  const idx = Math.max(
+    0,
+    SAMPLES.findIndex((s) => t.includes(s.text)) >= 0
+      ? SAMPLES.findIndex((s) => t.includes(s.text))
+      : SAMPLES.findIndex((s, i) => s.keywords.some((k) => t.includes(k)) || MOCK_TR[i].keywords.some((k) => low.includes(k))),
+  )
+  const hit = SAMPLES[idx]
   const r = { ...hit.mock, mock: true }
   if (image) r.visual_finding = '(샘플) 펌프 하단 물기·녹 흔적, 벨트 장력 정상'
+  if (lang !== 'ko' && MOCK_TR[idx][lang]) {
+    r.crew_lang = lang
+    r.crew = { ...MOCK_TR[idx][lang], action: '' }
+    r.symptom_ko = hit.text
+  }
   return new Promise((res) => setTimeout(() => res(r), 600))
 }

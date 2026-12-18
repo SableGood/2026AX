@@ -1,0 +1,91 @@
+// 교체·점검주기 알림 (부품별 주기 · 마지막 정비일 → D-day)
+// 대회 데모용 더미 주기 · 실제 값은 엔진 매뉴얼 기준으로 교체 예정
+// 기록: 기기 localStorage 'maint-log' { [항목 id]: 마지막 정비 ISO 날짜 }
+const KEY = 'maint-log'
+const DAY = 86400000
+
+// ago: 처음 열었을 때 '마지막 정비'를 며칠 전으로 둘지 (데모에서 지남 · 임박 · 여유가 고루 보이도록)
+export const MAINT_ITEMS = [
+  {
+    id: 'strainer', part_id: 'part_sea_strainer', every: 30, ago: 33,
+    label: { ko: '해수 스트레이너 청소', en: 'Clean sea strainer', vi: 'Vệ sinh lọc nước biển', id: 'Bersihkan saringan air laut' },
+  },
+  {
+    id: 'bilge', part_id: 'part_bilge_pump', every: 30, ago: 28,
+    label: { ko: '빌지 펌프 작동 점검', en: 'Test bilge pump', vi: 'Kiểm tra bơm la canh', id: 'Tes pompa bilga' },
+  },
+  {
+    id: 'oil', part_id: 'part_oil_filter', every: 90, ago: 83,
+    label: { ko: '엔진오일 · 오일 필터 교체', en: 'Change engine oil & filter', vi: 'Thay nhớt & lọc nhớt', id: 'Ganti oli & filter oli' },
+  },
+  {
+    id: 'belt', part_id: 'part_alternator_belt', every: 90, ago: 40,
+    label: { ko: '발전기 벨트 장력 점검', en: 'Check alternator belt', vi: 'Kiểm tra dây curoa máy phát', id: 'Cek sabuk alternator' },
+  },
+  {
+    id: 'battery', part_id: 'part_battery', every: 60, ago: 20,
+    label: { ko: '배터리 단자 · 전압 점검', en: 'Check battery terminals', vi: 'Kiểm tra cọc ắc quy', id: 'Cek terminal aki' },
+  },
+  {
+    id: 'fuel', part_id: 'part_fuel_filter', every: 180, ago: 150,
+    label: { ko: '연료 필터 교체', en: 'Replace fuel filter', vi: 'Thay lọc nhiên liệu', id: 'Ganti filter solar' },
+  },
+  {
+    id: 'impeller', part_id: 'part_water_pump', every: 360, ago: 300,
+    label: { ko: '냉각수 펌프 임펠러 교체', en: 'Replace water pump impeller', vi: 'Thay cánh bơm nước', id: 'Ganti impeler pompa air' },
+  },
+]
+
+const today = () => {
+  const d = new Date()
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+function readLog() {
+  try {
+    const log = JSON.parse(localStorage.getItem(KEY))
+    if (log && typeof log === 'object') return log
+  } catch {
+    /* 없음 · 손상 → 새로 만듦 */
+  }
+  // 첫 실행: 더미 마지막 정비일 생성 후 저장
+  const t = today().getTime()
+  const log = Object.fromEntries(MAINT_ITEMS.map((m) => [m.id, new Date(t - m.ago * DAY).toISOString()]))
+  writeLog(log)
+  return log
+}
+
+function writeLog(log) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(log))
+  } catch {
+    /* 저장 실패 무시 */
+  }
+}
+
+// D-day 순 정렬 (지난 것 → 임박 → 여유)
+// { ...item, last, due, dday, since, level: 'over' | 'soon' | 'ok' }
+export function getSchedule() {
+  const log = readLog()
+  const t = today().getTime()
+  return MAINT_ITEMS.map((m) => {
+    const last = new Date(log[m.id] ?? t)
+    last.setHours(0, 0, 0, 0)
+    const due = last.getTime() + m.every * DAY
+    const dday = Math.round((due - t) / DAY)
+    const since = Math.round((t - last.getTime()) / DAY)
+    const level = dday < 0 ? 'over' : dday <= 7 ? 'soon' : 'ok'
+    return { ...m, last: last.toISOString(), due: new Date(due).toISOString(), dday, since, level }
+  }).sort((a, b) => a.dday - b.dday)
+}
+
+// 정비 완료 기록 → 오늘부터 다음 주기 시작
+export function markDone(id) {
+  const log = readLog()
+  log[id] = today().toISOString()
+  writeLog(log)
+}
+
+// 진단된 부품의 정비 기록 (결과 화면 '마지막 정비 N일 전')
+export const scheduleForPart = (partId) => getSchedule().find((m) => m.part_id === partId) ?? null
