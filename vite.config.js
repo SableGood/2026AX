@@ -9,7 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate', // 새 배포가 있으면 다음 실행 때 자동 교체
-      includeAssets: ['favicon.svg', 'icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'icon.svg', 'logo.svg', 'apple-touch-icon.png'],
       manifest: {
         name: '배탈방지위원회 · 기관실 예방정비',
         short_name: '배탈방지위원회',

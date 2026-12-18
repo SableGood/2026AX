@@ -202,7 +202,7 @@ export default function OwnerView({ dark, toggleTheme }) {
     <div className={dark ? 'app owner' : 'app owner light'}>
       <ViewTabs />
       <header className="topbar">
-        <h1>⚓ 배탈방지위원회</h1>
+        <h1 className="brand"><img src="/logo.svg" alt="" className="logo" />배탈방지위원회</h1>
         <button className="theme" onClick={toggleTheme} aria-label="화면 밝기 전환">
           {dark ? t.theme.light : t.theme.dark}
         </button>

@@ -8,7 +8,7 @@ export default function TopNav({ title }) {
     <>
       <ViewTabs />
       <header className="topbar">
-        <h1>{title}</h1>
+        <h1 className="brand"><img src="/logo.svg" alt="배탈방지위원회" className="logo" />{title}</h1>
         <span className="status">
           <i className={supabase ? 'dot on' : 'dot'} /> DB
           <i className={geminiReady ? 'dot on' : 'dot'} title={GEMINI_MODEL} /> AI
