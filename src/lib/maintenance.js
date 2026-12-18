@@ -1,7 +1,9 @@
 // 교체·점검주기 알림 (부품별 주기 · 마지막 정비일 → D-day)
 // 대회 데모용 더미 주기 · 실제 값은 엔진 매뉴얼 기준으로 교체 예정
-// 기록: 기기 localStorage 'maint-log' { [항목 id]: 마지막 정비 ISO 날짜 }
-const KEY = 'maint-log'
+// 기록: 기기 localStorage 'maint-log:{선박코드}' { [항목 id]: 마지막 정비 ISO 날짜, _inspect: 최근 정기점검 }
+import { vesselByCode } from './vessels'
+
+const keyOf = (code) => 'maint-log:' + (code || 'default')
 const DAY = 86400000
 
 // ago: 처음 열었을 때 '마지막 정비'를 며칠 전으로 둘지 (데모에서 지남 · 임박 · 여유가 고루 보이도록)
@@ -42,23 +44,24 @@ const today = () => {
   return d
 }
 
-function readLog() {
+function readLog(code) {
   try {
-    const log = JSON.parse(localStorage.getItem(KEY))
+    const log = JSON.parse(localStorage.getItem(keyOf(code)))
     if (log && typeof log === 'object') return log
   } catch {
     /* 없음 · 손상 → 새로 만듦 */
   }
   // 첫 실행: 더미 마지막 정비일 생성 후 저장
   const t = today().getTime()
-  const log = Object.fromEntries(MAINT_ITEMS.map((m) => [m.id, new Date(t - m.ago * DAY).toISOString()]))
-  writeLog(log)
+  const shift = vesselByCode(code)?.shift ?? 0
+  const log = Object.fromEntries(MAINT_ITEMS.map((m) => [m.id, new Date(t - Math.max(0, m.ago + shift) * DAY).toISOString()]))
+  writeLog(code, log)
   return log
 }
 
-function writeLog(log) {
+function writeLog(code, log) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(log))
+    localStorage.setItem(keyOf(code), JSON.stringify(log))
   } catch {
     /* 저장 실패 무시 */
   }
@@ -66,8 +69,8 @@ function writeLog(log) {
 
 // D-day 순 정렬 (지난 것 → 임박 → 여유)
 // { ...item, last, due, dday, since, level: 'over' | 'soon' | 'ok' }
-export function getSchedule() {
-  const log = readLog()
+export function getSchedule(code) {
+  const log = readLog(code)
   const t = today().getTime()
   return MAINT_ITEMS.map((m) => {
     const last = new Date(log[m.id] ?? t)
@@ -81,11 +84,20 @@ export function getSchedule() {
 }
 
 // 정비 완료 기록 → 오늘부터 다음 주기 시작
-export function markDone(id) {
-  const log = readLog()
+export function markDone(code, id) {
+  const log = readLog(code)
   log[id] = today().toISOString()
-  writeLog(log)
+  writeLog(code, log)
 }
 
+// 점검원 정기점검 완료: 전 항목 오늘로 · 점검일 기록
+export function markInspected(code) {
+  const t = today().toISOString()
+  const log = Object.fromEntries(MAINT_ITEMS.map((m) => [m.id, t]))
+  log._inspect = new Date().toISOString()
+  writeLog(code, log)
+}
+export const lastInspection = (code) => readLog(code)._inspect ?? null
+
 // 진단된 부품의 정비 기록 (결과 화면 '마지막 정비 N일 전')
-export const scheduleForPart = (partId) => getSchedule().find((m) => m.part_id === partId) ?? null
+export const scheduleForPart = (code, partId) => getSchedule(code).find((m) => m.part_id === partId) ?? null

@@ -28,6 +28,16 @@ export const saveLang = (c) => {
 }
 
 const KO = {
+  status: { ok: '출항 OK', warn: '점검 필요', stop: '출항 전 정비' },
+  suspect: (p) => `${p} 이상 의심`,
+  nextCheck: '다음 점검',
+  repaired: '수리 완료',
+  sayIt: '이상해요',
+  doneTalking: '다 말했어요',
+  checkPhoto: '이 사진으로 진단',
+  addVoice: '🎤 말로 설명 추가',
+  lastInspect: (d) => `최근 정기점검 · ${d}`,
+  vesselUnknown: '등록되지 않은 선박',
   greet: '어디가 이상한가요?',
   greetSub: '말하거나 사진을 찍어 주세요',
   hearing: '듣고 있어요…',
@@ -41,7 +51,7 @@ const KO = {
   home: '← 처음으로',
   micLabel: '말하기',
   camLabel: '사진',
-  sentThanks: '배타리가 정비소에 전달했어요',
+  sentThanks: '사랑애가 정비소에 전달했어요',
   close: '닫기',
   langPick: '언어',
   steps: ['증상 입력', '원인 추정', '긴급 조치', '견적 요청'],
@@ -89,6 +99,16 @@ const KO = {
 }
 
 const EN = {
+  status: { ok: 'Good to go', warn: 'Check needed', stop: 'Fix before sailing' },
+  suspect: (p) => `${p} problem`,
+  nextCheck: 'Next check',
+  repaired: 'Repaired',
+  sayIt: "Something's wrong",
+  doneTalking: 'Done',
+  checkPhoto: 'Check this photo',
+  addVoice: '🎤 Add voice',
+  lastInspect: (d) => `Last inspection · ${d}`,
+  vesselUnknown: 'Unknown boat',
   greet: "What's wrong?",
   greetSub: 'Talk to me or take a photo',
   hearing: 'Listening…',
@@ -102,7 +122,7 @@ const EN = {
   home: '← Start over',
   micLabel: 'Speak',
   camLabel: 'Photo',
-  sentThanks: 'Batari sent it to the shop',
+  sentThanks: 'Sarangae sent it to the shop',
   close: 'Close',
   langPick: 'Language',
   steps: ['Symptom', 'Cause', 'First aid', 'Get quote'],
@@ -149,6 +169,16 @@ const EN = {
 }
 
 const VI = {
+  status: { ok: 'Đi biển OK', warn: 'Cần kiểm tra', stop: 'Sửa trước khi đi' },
+  suspect: (p) => `Nghi ${p} hỏng`,
+  nextCheck: 'Lần kiểm tra tới',
+  repaired: 'Đã sửa',
+  sayIt: 'Có vấn đề',
+  doneTalking: 'Nói xong',
+  checkPhoto: 'Kiểm tra ảnh này',
+  addVoice: '🎤 Nói thêm',
+  lastInspect: (d) => `Kiểm tra gần nhất · ${d}`,
+  vesselUnknown: 'Tàu chưa đăng ký',
   greet: 'Máy bị gì vậy?',
   greetSub: 'Hãy nói hoặc chụp ảnh',
   hearing: 'Đang nghe…',
@@ -162,7 +192,7 @@ const VI = {
   home: '← Làm lại',
   micLabel: 'Nói',
   camLabel: 'Ảnh',
-  sentThanks: 'Batari đã gửi cho xưởng',
+  sentThanks: 'Sarangae đã gửi cho xưởng',
   close: 'Đóng',
   langPick: 'Ngôn ngữ',
   steps: ['Triệu chứng', 'Nguyên nhân', 'Xử lý gấp', 'Báo giá'],
@@ -209,6 +239,16 @@ const VI = {
 }
 
 const ID = {
+  status: { ok: 'Siap melaut', warn: 'Perlu dicek', stop: 'Perbaiki dulu' },
+  suspect: (p) => `${p} bermasalah`,
+  nextCheck: 'Cek berikutnya',
+  repaired: 'Sudah diperbaiki',
+  sayIt: 'Ada masalah',
+  doneTalking: 'Selesai',
+  checkPhoto: 'Periksa foto ini',
+  addVoice: '🎤 Tambah suara',
+  lastInspect: (d) => `Inspeksi terakhir · ${d}`,
+  vesselUnknown: 'Kapal tidak terdaftar',
   greet: 'Apa masalahnya?',
   greetSub: 'Bicara atau ambil foto',
   hearing: 'Mendengarkan…',
@@ -222,7 +262,7 @@ const ID = {
   home: '← Mulai lagi',
   micLabel: 'Bicara',
   camLabel: 'Foto',
-  sentThanks: 'Batari sudah kirim ke bengkel',
+  sentThanks: 'Sarangae sudah kirim ke bengkel',
   close: 'Tutup',
   langPick: 'Bahasa',
   steps: ['Gejala', 'Penyebab', 'Darurat', 'Minta harga'],
