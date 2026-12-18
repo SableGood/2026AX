@@ -2,26 +2,31 @@ import { useState } from 'react'
 import { getSchedule, markDone } from '../lib/maintenance'
 
 // 교체·점검주기 알림: 지남 · 임박 항목 먼저, D-day 배지, '완료' 누르면 다음 주기 시작
-export default function MaintCard({ t, lang }) {
+// bare: 팝업 안 (카드 테두리 · 제목 없음) · onChange: 완료 기록 후 목록 전달 (헤더 배지 갱신)
+export default function MaintCard({ t, lang, bare, onChange }) {
   const [list, setList] = useState(getSchedule)
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useState(Boolean(bare))
   const [doneId, setDoneId] = useState(null)
   const urgent = list.filter((m) => m.level !== 'ok').length
   const shown = all ? list : list.slice(0, 3)
 
   function done(id) {
     markDone(id)
-    setList(getSchedule())
+    const next = getSchedule()
+    setList(next)
+    onChange?.(next)
     setDoneId(id)
     setTimeout(() => setDoneId((cur) => (cur === id ? null : cur)), 2500)
   }
 
   return (
-    <div className="card maint">
-      <h2>
-        🔔 {t.maint}
-        {urgent > 0 && <b className="count">{urgent}</b>}
-      </h2>
+    <div className={bare ? 'maint bare' : 'card maint'}>
+      {!bare && (
+        <h2>
+          🔔 {t.maint}
+          {urgent > 0 && <b className="count">{urgent}</b>}
+        </h2>
+      )}
       <ul className="maint-list">
         {shown.map((m) => (
           <li key={m.id} className={'maint-item ' + m.level}>
@@ -39,9 +44,11 @@ export default function MaintCard({ t, lang }) {
           </li>
         ))}
       </ul>
-      <button className="maint-more" onClick={() => setAll((v) => !v)}>
-        {all ? t.maintFold + ' ▲' : `${t.maintAll} (${list.length}) ▼`}
-      </button>
+      {!bare && (
+        <button className="maint-more" onClick={() => setAll((v) => !v)}>
+          {all ? t.maintFold + ' ▲' : `${t.maintAll} (${list.length}) ▼`}
+        </button>
+      )}
     </div>
   )
 }

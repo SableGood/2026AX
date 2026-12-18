@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate', // 새 배포가 있으면 다음 실행 때 자동 교체
       includeAssets: ['favicon.svg', 'icon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: '배탈방지위원회 · 기관실 예방정비',
-        short_name: '배탈방지위원회',
+        name: '배탈(VETAL) · 기관실 예방정비',
+        short_name: '배탈',
         description: '소형 선박 기관실 증상 진단 · 3D 부품 안내 · 정비소 의뢰',
         lang: 'ko',
         start_url: '/',
@@ -29,7 +29,7 @@ export default defineConfig({
       },
       workbox: {
         // 앱 화면(JS/CSS/HTML) + 아이콘 + 3D 모델(.glb) 전부 미리 저장
-        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,glb,gltf,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,ico,webmanifest,glb,gltf,woff2}'],
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024, // three.js 번들 · glb 대비
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
