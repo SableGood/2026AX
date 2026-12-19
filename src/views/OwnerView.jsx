@@ -20,6 +20,7 @@ import { addHistory, loadHistory } from '../lib/history'
 import { makeThumb } from '../lib/image'
 import { supabase } from '../lib/supabase'
 import { useOnline } from '../hooks/useOnline'
+import { useGeo } from '../hooks/useGeo'
 import { isNetworkError, loadLast, loadPending, saveLast, savePending } from '../lib/offline'
 
 // 선원 언어 + 한국어(선장·정비소 확인용) 함께 표시. ko 가 없으면 한 줄만
@@ -61,6 +62,7 @@ function Mood({ level, t, compact }) {
 export default function OwnerView({ vessel, vesselData }) {
   const code = vessel.code
   const online = useOnline()
+  const geo = useGeo() // 근처 정비소 · 정비 요청 위치
   const [lang, setLangState] = useState(loadLang)
   const t = dict(lang)
   function setLang(c) {
@@ -195,7 +197,7 @@ export default function OwnerView({ vessel, vesselData }) {
       payload = {
         vessel: `${vessel.name} (${vessel.code})`,
         vessel_code: vessel.code,
-        part_info: snapshot(vesselData?.data, r.part_id),
+        part_info: withLocation(snapshot(vesselData?.data, r.part_id), geo.status === 'ok' ? geo.pos : null),
         symptom,
         result: r,
         thumb,
@@ -700,7 +702,7 @@ export default function OwnerView({ vessel, vesselData }) {
               <li>✓ {t.sendShip}</li>
             </ul>
           </div>
-          <ShopFinder port={vessel.port} t={t} />
+          <ShopFinder port={vessel.port} t={t} geo={geo} />
         </section>
         <div className="o-cta-bar">
           <label className="o-agree">
@@ -1091,4 +1093,10 @@ function MyParts({ parts, vessel, t }) {
       </ul>
     </section>
   )
+}
+
+// 요청 위치 (GPS 허용 시) → part_info.location
+function withLocation(info, pos) {
+  if (!pos) return info
+  return { ...(info ?? {}), location: pos }
 }

@@ -7,7 +7,7 @@ import TopNav from '../components/TopNav'
 import { useDiagnosis } from '../hooks/useDiagnosis'
 import { SEVERITY, SLOTS, SLOT_LABELS } from '../lib/parts'
 
-// 점검원 초기 설정 뷰 (다크): 원본 JSON · 부품 전체 · 빌지 펌프 위치 설정
+// 개발용 AI 테스트 뷰 (/setup) (다크): 원본 JSON · 부품 전체 · 빌지 펌프 위치 설정
 export default function SetupView() {
   const [selectedId, setSelectedId] = useState('part_water_pump')
   const [bilgeSlot, setBilgeSlot] = useState('bottom_right')
@@ -27,7 +27,7 @@ export default function SetupView() {
 
   return (
     <div className="app pro">
-      <TopNav title="점검원 설정" />
+      <TopNav title="AI 진단 테스트 (개발용)" />
       <Viewer selectedId={selectedId} bilgeSlot={bilgeSlot} view={view} setView={setView} onPick={pick} sev={sev} />
       <section className="panel">
         <SymptomCard d={d} />

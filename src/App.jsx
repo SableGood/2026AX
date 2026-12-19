@@ -4,6 +4,7 @@ import ShopView from './views/ShopView'
 import SetupView from './views/SetupView'
 import RegisterView from './views/RegisterView'
 import Landing from './views/Landing'
+import ScanView from './views/ScanView'
 import { useRoute } from './lib/router'
 import { dict, loadLang } from './lib/i18n'
 import { vesselByCode } from './lib/vessels'
@@ -28,6 +29,7 @@ export default function App() {
   if (m) return <OwnerRoute key={m[1].toUpperCase()} code={decodeURIComponent(m[1])} local={vessel} />
   if (path === '/shop') return <ShopView />
   if (path === '/register' || path === '/inspect') return <RegisterView />
+  if (path === '/scan') return <ScanView />
   if (path === '/setup') return <SetupView />
   return <Landing />
 }

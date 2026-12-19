@@ -6,6 +6,7 @@ import { confirmRepair, listRequests, sendQuote, setStatus, stageOf, subscribeRe
 import { defaultSlots, LIVE_SHOP, PARTNER, slotLabel } from '../lib/shops'
 import VesselRegister from '../components/VesselRegister'
 import PartInfo from '../components/PartInfo'
+import { mapLink } from '../hooks/useGeo'
 import { supabase } from '../lib/supabase'
 
 const fmt = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -415,11 +416,21 @@ function CompletePanel({ row, rows, onSaved, onError }) {
 // 선박 · 엔진 · 해당 부품 (선박 DB 스냅샷 · 의뢰 시점 기준)
 function ShipPartCard({ row }) {
   const info = row.part_info
-  if (!info)
+  const loc = info?.location
+  const locRow = loc && (
+    <p className="s-loc">
+      📍 선주 위치 · {loc.lat}, {loc.lng} (±{loc.acc}m) ·{' '}
+      <a href={mapLink(loc)} target="_blank" rel="noreferrer">
+        지도 열기
+      </a>
+    </p>
+  )
+  if (!info?.vessel)
     return (
       <div className="s-card s-ship">
         <small className="lab">선박 · 부품 정보</small>
         <small>등록 정보 없음 · '선박 정보 등록' 탭에서 {row.vessel_code ?? '선박'} 등록 시 다음 요청부터 함께 전달</small>
+        {locRow}
       </div>
     )
   const v = info.vessel ?? {}
@@ -442,6 +453,7 @@ function ShipPartCard({ row }) {
         <dt>엔진</dt>
         <dd>{[e.model, e.hp && e.hp + '마력', e.year && e.year + '년 설치', e.hours != null && Number(e.hours).toLocaleString('ko-KR') + '시간'].filter(Boolean).join(' · ') || '-'}</dd>
       </dl>
+      {locRow}
       {info.part && <PartInfo p={info.part} shop />}
     </div>
   )

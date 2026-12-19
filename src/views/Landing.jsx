@@ -41,6 +41,9 @@ export default function Landing() {
           </span>
           <Chev size={30} />
         </Link>
+        <Link to="/scan" className="ld-scan">
+          <span aria-hidden="true">▦</span> QR 스캔 · 선박 코드로 열기
+        </Link>
         <small className="ld-sub-h">기관 · 정비소용</small>
         <div className="ld-sub">
           <Link to="/register">
