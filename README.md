@@ -25,6 +25,14 @@ Vite + React(JavaScript) · three / @react-three/fiber / drei · Supabase · Gem
 - `src/lib/samples.js` 증상 예시 6개(일상어 라벨) + 샘플 결과 (대회 전 더미 데이터)
 - `src/views/` OwnerView(선주) · ShopView(정비소) · SetupView(점검원)
 
+## AI 진단 검증 · 안전 규칙
+- `src/lib/manual.js` 부품별 매뉴얼 요약 (선주 말 · 현상 · 운항 판단 기준) → Gemini 프롬프트에 포함. 출처: 상민 Notion 부품 증상 정리(KOMSA 자가점검표)
+- `src/lib/prompt.js` 프롬프트 · 응답 스키마(`confidence` 0~1 추가) · 응답 정리. 앱과 평가 스크립트가 같은 코드 사용
+- `src/lib/safety.js` 안전 규칙: 위험 키워드(화재 · 기관실 연기 · 침수 · 엔진 정지 · 추진 불가 · 오일 압력, 한·영·베·인니) → 빨강 강제 / 주의 키워드 → 최소 노랑 / 확신도 0.6 미만 초록 → 노랑 / 하향 금지. 결과에 `sail_ai`(원래 AI 판단) · `safety`(걸린 규칙) 기록
+- `eval/cases.json` 평가셋 36건 (일상어 · 전문어 · 외국어 · 위험 · 정상, 정답 부품 + 정답 신호등)
+- `npm run eval` 실제 Gemini 로 채점 → `eval/results/latest.md` (부품 일치 · 신호등 일치 · 빨강 놓침, 매뉴얼 넣기 전/후 비교). 키는 `.env.local` 의 `VITE_GEMINI_API_KEY` 사용
+- `npm run eval -- --rules-only` Gemini 없이 안전 규칙만 채점
+
 ## 오프라인 (PWA)
 - `vite-plugin-pwa` (설정: `vite.config.js`). 배포 후 한 번 열면 앱 화면 · 3D · `public/models/*.glb` 를 기기에 저장 → 비행기 모드에서도 실행
 - 홈 화면 설치: Android 크롬 메뉴 → '홈 화면에 추가' / 아이폰 사파리 공유 → '홈 화면에 추가'
