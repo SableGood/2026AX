@@ -106,7 +106,7 @@ async function callGemini(c, manual) {
       const res = await ai.models.generateContent({
         model: MODEL,
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: { responseMimeType: 'application/json', responseSchema: schemaFor(c.lang), temperature: 0 },
+        config: { responseMimeType: 'application/json', responseSchema: schemaFor(c.lang) }, // 앱과 같은 설정 (temperature 기본값)
       })
       return { r: normalizeResult(JSON.parse(res.text), c.lang), ms: Date.now() - t0 }
     } catch (e) {
