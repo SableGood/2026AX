@@ -9,19 +9,20 @@ export const GLB_URL = null
 
 // 3D 화면 + 선택 부품 태그 + 기관실/선박 전체 전환
 // labels · partName: 선주 화면 다국어 (없으면 한국어)
-export default function Viewer({ selectedId, bilgeSlot = 'bottom_right', view, setView, onPick, sev, light, hint = true, labels, partName }) {
+export default function Viewer({ selectedId, bilgeSlot = 'bottom_right', view, setView, onPick, sev, light, hint = true, labels, partName, compact }) {
+  // compact: 작은 카드용 (태그 · 기관실/선박 전환 숨김)
   const selected = partById(selectedId)
   return (
-    <main className="viewer">
+    <main className={'viewer' + (compact ? ' compact' : '')}>
       <Canvas camera={{ position: [1, 1.5, 4], fov: 45 }} dpr={[1, 2]}>
-        <color attach="background" args={[light ? '#d3dde8' : '#0d1520']} />
+        <color attach="background" args={[compact ? '#eef6f8' : light ? '#d3dde8' : '#0d1520']} />
         <hemisphereLight args={['#ffffff', '#3a4654', light ? 0.8 : 0.9]} />
         <directionalLight position={[5, 8, 5]} intensity={light ? 1.6 : 1.3} />
         <EngineScene glbUrl={GLB_URL} selectedId={selectedId} bilgeSlot={bilgeSlot} view={view} onPick={onPick} light={light} />
         <OrbitControls makeDefault enablePan={false} minDistance={1.2} maxDistance={30} />
       </Canvas>
 
-      {selected && (
+      {selected && !compact && (
         <div className="tag">
           <span className="blink" />
           <b>{partName ? partName(selected) : selected.label}</b>
@@ -29,14 +30,16 @@ export default function Viewer({ selectedId, bilgeSlot = 'bottom_right', view, s
           {sev && <em style={{ background: sev.color }}>{sev.label}</em>}
         </div>
       )}
-      <div className="views">
+      {!compact && (
+        <div className="views">
         <button className={view === 'engine' ? 'on' : ''} onClick={() => setView('engine')}>
           {labels?.engine ?? '기관실'}
         </button>
         <button className={view === 'ship' ? 'on' : ''} onClick={() => setView('ship')}>
           {labels?.ship ?? '선박 전체'}
         </button>
-      </div>
+        </div>
+      )}
       {hint && <p className="hint">드래그 회전 · 핀치 확대 · 부품 탭</p>}
     </main>
   )
