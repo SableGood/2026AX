@@ -9,7 +9,7 @@ export const STATUS = {
   done: { label: '수리 완료', color: '#3fae6b' },
 }
 
-export async function sendRepairRequest({ vessel, symptom, result, thumb }) {
+export async function sendRepairRequest({ vessel, vessel_code, part_info, symptom, result, thumb }) {
   if (!supabase) throw new Error('DB 미연결 · VITE_SUPABASE_URL / KEY 확인')
   const row = {
     vessel_name: vessel || '샘플호',
@@ -23,9 +23,17 @@ export async function sendRepairRequest({ vessel, symptom, result, thumb }) {
     required_parts: result.required_parts ?? [],
     photo_thumb: thumb ?? null,
     sail: ['go', 'check', 'stop'].includes(result.sail) ? result.sail : null,
+    // 12/19 선박 DB: 의뢰 시점 선박 · 엔진 · 부품 정보 (정비소 접수함 표시)
+    vessel_code: vessel_code ?? null,
+    part_info: part_info ?? null,
   }
   let { data, error } = await supabase.from(TABLE).insert(row).select().single()
   // 12/19 컬럼(sail) 적용 전 DB: sail 빼고 다시 전송
+  if (error && /vessel_code|part_info/.test(error.message)) {
+    delete row.vessel_code
+    delete row.part_info
+    ;({ data, error } = await supabase.from(TABLE).insert(row).select().single())
+  }
   if (error && /sail/.test(error.message)) {
     delete row.sail
     ;({ data, error } = await supabase.from(TABLE).insert(row).select().single())

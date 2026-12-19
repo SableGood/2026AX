@@ -13,6 +13,8 @@ import { SAMPLES } from '../lib/samples'
 import { LIVE_KM, LIVE_SHOP, PORTS, SHOPS, PARTNER, recommendSlot, slotLabel } from '../lib/shops'
 import CostCard from '../components/CostCard'
 import ShopFinder from '../components/ShopFinder'
+import PartInfo, { ddayText } from '../components/PartInfo'
+import { snapshot } from '../lib/fleet'
 import { useSpeak } from '../hooks/useSpeak'
 import { addHistory, loadHistory } from '../lib/history'
 import { makeThumb } from '../lib/image'
@@ -56,7 +58,7 @@ function Mood({ level, t, compact }) {
 //  booking  진행 단계 · 정비소 견적 · 예약 시간 선택
 //  done     정비사 확정 · AI 추정 비교 · 정비 이력
 //  precheck 출항 전 자가점검
-export default function OwnerView({ vessel }) {
+export default function OwnerView({ vessel, vesselData }) {
   const code = vessel.code
   const online = useOnline()
   const [lang, setLangState] = useState(loadLang)
@@ -121,7 +123,10 @@ export default function OwnerView({ vessel }) {
 
   // 신호등: 점검 주기 + 마지막 진단(수리 완료 · 해결됨 전까지)
   const st = vesselStatus(code, last ? { ...last, req } : null)
-  const inspected = lastInspection(code)
+  // 정기점검: 선박 DB (KOMSA · 정비소 기록) 와 이 기기 기록 중 최근
+  const inspected = [lastInspection(code), vessel.db?.inspected_at].filter(Boolean).sort().pop() ?? null
+  const myParts = vesselData?.parts ?? []
+  const myPart = ok ? myParts.find((p) => p.part_id === r.part_id) : null
   void tick
 
   // 마이크를 멈추면 (말한 내용이 있을 때) 바로 진단
@@ -187,7 +192,14 @@ export default function OwnerView({ vessel }) {
       const thumb = d.photo ? await makeThumb(d.photo.dataUrl) : null
       const raw = d.fullText || last?.symptom
       const symptom = r.symptom_ko && r.crew_lang ? `${r.symptom_ko} (원문 · ${langByCode(r.crew_lang).name}: ${raw})` : raw
-      payload = { vessel: `${vessel.name} (${vessel.code})`, symptom, result: r, thumb }
+      payload = {
+        vessel: `${vessel.name} (${vessel.code})`,
+        vessel_code: vessel.code,
+        part_info: snapshot(vesselData?.data, r.part_id),
+        symptom,
+        result: r,
+        thumb,
+      }
       if (!navigator.onLine) throw new Error('offline')
       const row = await sendRepairRequest(payload)
       setReq(row)
@@ -593,6 +605,18 @@ export default function OwnerView({ vessel }) {
             {r.required_parts?.length > 0 && <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>}
             {r.safety?.rules?.length > 0 && <p className="o-note">🛡 안전 규칙 · {r.safety.rules.map((x) => x.label ?? x.id).join(' · ')}</p>}
           </div>
+
+          {myPart && (
+            <div className="v-panel">
+              <div className="v-panel-h">
+                <h2>
+                  <i className="teal" /> {t.myPart}
+                </h2>
+                <span className="v-sample">{t.fromRegistry}</span>
+              </div>
+              <PartInfo p={myPart} title={pName(part) ?? myPart.label} />
+            </div>
+          )}
 
           <CostCard partId={r.part_id} sail={sail} t={t} />
 
@@ -1011,6 +1035,7 @@ export default function OwnerView({ vessel }) {
                   </ol>
                 )}
                 <MaintCard t={t} lang={lang} code={code} bare onChange={() => setTick((n) => n + 1)} />
+                {myParts.length > 0 && <MyParts parts={myParts} vessel={vessel} t={t} />}
               </>
             )}
             {sheet === 'photo' && (
@@ -1037,5 +1062,33 @@ export default function OwnerView({ vessel }) {
         </div>
       )}
     </div>
+  )
+}
+
+// 내 배 부품 (선박 DB · KOMSA · 정비소 등록) · 다음 교체 임박 순
+function MyParts({ parts, vessel, t }) {
+  const e = vessel.db ?? {}
+  const sorted = [...parts].sort((a, b) => (a.dday ?? 99999) - (b.dday ?? 99999))
+  return (
+    <section className="o-myparts">
+      <h3>{t.myParts}</h3>
+      {e.engine_model && (
+        <p className="o-mini">
+          {t.engine} · {[e.engine_model, e.engine_hp && e.engine_hp + 'hp', e.engine_year].filter(Boolean).join(' · ')}
+          {e.reg_org_name ? ` · ${t.regBy(e.reg_org_name)}` : ''}
+        </p>
+      )}
+      <ul>
+        {sorted.map((p) => (
+          <li key={p.part_id} className={p.level}>
+            <div>
+              <b>{p.label}</b>
+              <small>{[p.model, p.cycle].filter((x) => x && x !== '-').join(' · ')}</small>
+            </div>
+            <em>{ddayText(p) ?? '-'}</em>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
