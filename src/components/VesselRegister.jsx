@@ -6,6 +6,7 @@ import { vesselUrl } from '../lib/vessels'
 import { fetchCatalog, fetchVessel, listVessels, markInspectedDb, mergePart, saveVessel } from '../lib/fleet'
 import { markInspected } from '../lib/maintenance'
 import { supabase } from '../lib/supabase'
+import { downloadSticker, printSticker } from '../lib/qrSticker'
 
 const canNfc = typeof window !== 'undefined' && 'NDEFReader' in window
 const ORG = { komsa: 'KOMSA 검사원', shop: '정비소' }
@@ -281,6 +282,14 @@ export default function VesselRegister({ org = 'komsa', orgName = '' }) {
               </button>
               <button disabled={!code} onClick={() => navigator.clipboard?.writeText(vesselUrl(code)).then(() => setMsg('🔗 링크 복사됨 · 문자 · 카톡으로 선주에게'))}>
                 🔗 링크
+              </button>
+            </div>
+            <div className="btns">
+              <button disabled={!code} onClick={() => downloadSticker({ name: form.name, code, url: vesselUrl(code) }).then(() => setMsg('⬇️ QR 스티커 저장 · vetal-qr-' + code + '.png'))}>
+                ⬇️ QR 저장
+              </button>
+              <button disabled={!code} onClick={() => printSticker({ name: form.name, code, url: vesselUrl(code) }).then((ok) => !ok && setErr('팝업 차단 · 주소창에서 팝업 허용 후 다시'))}>
+                🖨 QR 인쇄
               </button>
             </div>
           </div>

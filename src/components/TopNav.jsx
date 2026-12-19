@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase'
 import { geminiReady, GEMINI_MODEL } from '../lib/gemini'
 import { Link } from '../lib/router'
 
-// 정비소 · 점검원 화면 상단: 배탈 로고 · 화면 이름 · 연결 상태 (역할 선택 탭 없음)
+// 정비소 · 선박 정보 등록 화면 상단: 배탈 로고 · 화면 이름 · 연결 상태 (역할 선택 탭 없음)
 export default function TopNav({ title }) {
   return (
     <header className="topbar vt-top">

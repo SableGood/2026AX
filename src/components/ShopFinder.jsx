@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { PORTS, shopsNear } from '../lib/shops'
 
 // 제주 지도 범위 (경도 · 위도) → SVG 좌표
@@ -10,25 +9,18 @@ const IRX = (0.43 / (BOX.lng1 - BOX.lng0)) * BOX.w
 const IRY = (0.15 / (BOX.lat1 - BOX.lat0)) * BOX.h
 
 // 거점 정비소 배치 · 탐색 (선적항 또는 내 위치 기준 거리순) · 데모: 한림정비만 실시간 연결
-export default function ShopFinder({ port, t }) {
-  const [me, setMe] = useState(null)
+// geo: useGeo() (선주 화면에서 받아 정비 요청에 위치 함께 전송)
+export default function ShopFinder({ port, t, geo }) {
+  const me = geo?.status === 'ok' ? geo.pos : null
   const from = me ?? PORTS[port] ?? PORTS.한림항
   const list = shopsNear(from)
   const [hx, hy] = xy(from)
-
-  function locate() {
-    navigator.geolocation?.getCurrentPosition(
-      (p) => setMe({ lat: p.coords.latitude, lng: p.coords.longitude }),
-      () => {},
-      { timeout: 8000 },
-    )
-  }
 
   return (
     <div className="o-finder">
       <div className="o-finder-h">
         <h2 className="o-h2">{t.nearShops}</h2>
-        <small>{me ? t.fromMe : t.fromPort(port)}</small>
+        <small>{me ? t.fromMe : t.fromPort(port || '한림항')}</small>
       </div>
       <svg viewBox={`0 0 ${BOX.w} ${BOX.h}`} className="o-map" role="img" aria-label={t.nearShops}>
         <ellipse cx={IX} cy={IY} rx={IRX} ry={IRY} transform={`rotate(-9 ${IX} ${IY})`} className="land" />
@@ -49,10 +41,33 @@ export default function ShopFinder({ port, t }) {
           ⛵
         </text>
       </svg>
-      {navigator.geolocation && !me && (
-        <button className="o-locate" onClick={locate}>
-          {t.useMyPos}
-        </button>
+      {geo && (
+        <div className={'o-geo ' + geo.status}>
+          {geo.status === 'idle' && (
+            <>
+              <button className="o-locate" onClick={geo.request}>
+                {t.geoAsk}
+              </button>
+              <small>{t.geoWhy}</small>
+            </>
+          )}
+          {geo.status === 'asking' && <small>⏳ {t.geoBusy}</small>}
+          {geo.status === 'ok' && <small>📍 {t.geoOk(Math.max(1, geo.pos.acc))}</small>}
+          {geo.status === 'denied' && (
+            <>
+              <small>⚠️ {t.geoDenied}</small>
+              <button className="o-locate" onClick={geo.request}>
+                {t.geoRetry}
+              </button>
+            </>
+          )}
+          {geo.status === 'error' && (
+            <button className="o-locate" onClick={geo.request}>
+              {t.geoErr}
+            </button>
+          )}
+          {geo.status === 'unavailable' && <small>{t.geoNo}</small>}
+        </div>
       )}
       <div className="o-shops">
         {list.map((s, i) => (
