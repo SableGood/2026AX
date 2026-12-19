@@ -62,9 +62,9 @@ export const RULES = [
   {
     id: 'flooding',
     level: 'stop',
-    label: '침수',
+    label: '침수 · 기울어짐',
     step: STEP_FLOOD,
-    re: /침수|물이 ?(계속 |콸콸 |많이 |막 |자꾸 |점점 )?(차오|차올|차요|차고|차있|차 있|들어와|들어오|넘쳐)|가라앉|물바다|flood|taking on water|water (is )?(coming|getting) in|water rising|sinking|ngập|nước vào|nước tràn|chìm|banjir|air masuk|tenggelam/,
+    re: /침수|물이 ?(계속 |콸콸 |많이 |막 |자꾸 |점점 )?(차오|차올|차요|차고|차있|차 있|들어와|들어오|넘쳐)|가라앉|물바다|배가 ?(갑자기 |한쪽으로 |자꾸 )*기울|listing|(boat|vessel) is (tilting|leaning)|tàu (bị )?nghiêng|kapal miring|flood|taking on water|water (is )?(coming|getting) in|water rising|sinking|ngập|nước vào|nước tràn|chìm|banjir|air masuk|tenggelam/,
   },
   {
     id: 'engine_stopped',
