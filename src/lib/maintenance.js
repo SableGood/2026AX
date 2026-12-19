@@ -2,6 +2,23 @@
 // 대회 데모용 더미 주기 · 실제 값은 엔진 매뉴얼 기준으로 교체 예정
 // 기록: 기기 localStorage 'maint-log:{선박코드}' { [항목 id]: 마지막 정비 ISO 날짜, _inspect: 최근 정기점검 }
 import { vesselByCode } from './vessels'
+import { cachedCatalog, cachedVessel } from './fleet'
+
+// 교체 항목 = 선박 DB(vessel_parts) 마지막 교체일 · 부품 DB 교체 주기 사용 → '내 배 부품' 목록과 같은 D-day
+// 청소 · 점검 항목 = 기기 기록(더미 주기)
+const REPLACE = { oil: 'part_oil_filter', fuel: 'part_fuel_filter', impeller: 'part_water_pump' }
+function dbReplace(code) {
+  const v = cachedVessel(code || '')
+  if (!v?.parts?.length) return {}
+  const cat = cachedCatalog()
+  const out = {}
+  for (const [id, pid] of Object.entries(REPLACE)) {
+    const vp = v.parts.find((p) => p.part_id === pid)
+    const months = vp?.replace_months ?? cat.find((c) => c.part_id === pid)?.replace_months
+    if (vp?.last_replaced && months) out[id] = { last: vp.last_replaced, months }
+  }
+  return out
+}
 
 const keyOf = (code) => 'maint-log:' + (code || 'default')
 const DAY = 86400000
@@ -71,11 +88,22 @@ function writeLog(code, log) {
 // { ...item, last, due, dday, since, level: 'over' | 'soon' | 'ok' }
 export function getSchedule(code) {
   const log = readLog(code)
+  const db = dbReplace(code)
   const t = today().getTime()
-  return MAINT_ITEMS.map((m) => {
-    const last = new Date(log[m.id] ?? t)
+  return MAINT_ITEMS.map((m0) => {
+    const r = db[m0.id]
+    // DB 교체일 vs 이 기기에서 '완료' 누른 날 → 더 최근 값
+    const doneAt = log['done:' + m0.id]
+    const lastIso = r ? (doneAt && doneAt > new Date(r.last).toISOString() ? doneAt : r.last) : (log[m0.id] ?? new Date(t).toISOString())
+    const m = r ? { ...m0, every: r.months * 30, months: r.months, fromDb: true } : m0
+    const last = new Date(lastIso)
     last.setHours(0, 0, 0, 0)
-    const due = last.getTime() + m.every * DAY
+    let due = last.getTime() + m.every * DAY
+    if (r) {
+      const d = new Date(last)
+      d.setMonth(d.getMonth() + r.months)
+      due = d.getTime()
+    }
     const dday = Math.round((due - t) / DAY)
     const since = Math.round((t - last.getTime()) / DAY)
     const level = dday < 0 ? 'over' : dday <= 7 ? 'soon' : 'ok'
@@ -87,6 +115,7 @@ export function getSchedule(code) {
 export function markDone(code, id) {
   const log = readLog(code)
   log[id] = today().toISOString()
+  log['done:' + id] = log[id]
   writeLog(code, log)
 }
 

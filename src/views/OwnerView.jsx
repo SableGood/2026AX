@@ -93,6 +93,10 @@ export default function OwnerView({ vessel, vesselData }) {
     saveLast(v, code)
     setLast(v)
   }
+  // 빨강 유지: 해결 전 빨강(stop) 진단 → 다음 진단이 노랑 · 초록이어도 홈 신호등 빨강 유지
+  //   풀리는 조건 = 선주 '직접 조치로 해결됐어요' 또는 정비소 수리 완료 확인
+  const lastRef = useRef(last)
+  lastRef.current = last
 
   const d = useDiagnosis(
     (json, text) => {
@@ -101,7 +105,8 @@ export default function OwnerView({ vessel, vesselData }) {
       setReq(null)
       setSendError(null)
       setShow3d(false)
-      update({ result: json, symptom: text, at: new Date().toISOString(), req: null })
+      const hold = sailOf(json) === 'stop' ? null : openStop(lastRef.current)
+      update({ result: json, symptom: text, at: new Date().toISOString(), req: null, hold })
       setSheet(null)
       setScreen('result')
       autoRead.current = true
@@ -247,7 +252,7 @@ export default function OwnerView({ vessel, vesselData }) {
 
   // 자가 조치로 해결 → 신호등에서 빠지고 이력에 남김
   function solved() {
-    update({ ...last, resolved: true })
+    update({ ...last, resolved: true, hold: null })
     addHistory(code, { kind: 'self', title: `${pName(part)} · 자가 조치`, part_id: r.part_id })
     goHome()
   }
@@ -259,7 +264,7 @@ export default function OwnerView({ vessel, vesselData }) {
       const pid = c?.part_id ?? r?.part_id
       addHistory(code, { kind: 'shop', title: c?.detail || `${pName(partById(pid))} 수리`, part_id: pid })
       MAINT_ITEMS.filter((m) => m.part_id === pid).forEach((m) => markDone(code, m.id))
-      update({ ...last, req, ack: true })
+      update({ ...last, req, ack: true, hold: null })
       setTick((n) => n + 1)
     }
     goHome()
@@ -290,7 +295,7 @@ export default function OwnerView({ vessel, vesselData }) {
   // 신호등 이유 (한 줄 + 외 N건) · 누르면 전체 목록
   const reasonText = (x) =>
     x.kind === 'diag'
-      ? t.suspect(pName(partById(x.diag.part_id))) + (req?.status === 'accepted' ? ` · 🛠 ${t.sentAccepted}` : '')
+      ? (x.held ? t.holdRed + ' · ' : '') + t.suspect(pName(partById(x.diag.part_id))) + (req?.status === 'accepted' ? ` · 🛠 ${t.sentAccepted}` : '')
       : `${x.maint.label[lang] ?? x.maint.label.ko} · ${t.dday(x.maint.dday)}`
   const reason = st.reasons.length
     ? reasonText(st.reasons[0])
@@ -552,6 +557,8 @@ export default function OwnerView({ vessel, vesselData }) {
     )
   } else if (screen === 'result' && ok) {
     const symptomKo = r.symptom_ko || last?.symptom || d.fullText || '-'
+    // 확신 낮음 (0.6 미만): 특정 부품 · 비용 · 광고 대신 '정비소 확인 먼저' 안내
+    const lowConf = typeof r.confidence === 'number' && r.confidence < 0.6
     body = (
       <>
         <header className="v-rhead">
@@ -604,11 +611,18 @@ export default function OwnerView({ vessel, vesselData }) {
                 )
               })}
             </ol>
-            {r.required_parts?.length > 0 && <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>}
+            {!lowConf && r.required_parts?.length > 0 && <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>}
             {r.safety?.rules?.length > 0 && <p className="o-note">🛡 안전 규칙 · {r.safety.rules.map((x) => x.label ?? x.id).join(' · ')}</p>}
           </div>
 
-          {myPart && (
+          {lowConf && (
+            <div className="v-panel v-lowconf">
+              <b>🤔 {t.lowConfTitle}</b>
+              <p>{t.lowConfBody}</p>
+            </div>
+          )}
+
+          {!lowConf && myPart && (
             <div className="v-panel">
               <div className="v-panel-h">
                 <h2>
@@ -620,7 +634,7 @@ export default function OwnerView({ vessel, vesselData }) {
             </div>
           )}
 
-          <CostCard partId={r.part_id} sail={sail} t={t} />
+          {!lowConf && <CostCard partId={r.part_id} sail={sail} t={t} />}
 
           <div className="v-panel">
             <div className="v-panel-h">
@@ -639,7 +653,7 @@ export default function OwnerView({ vessel, vesselData }) {
             </dl>
           </div>
 
-          {sail !== 'stop' && !req && r.required_parts?.length > 0 && (
+          {!lowConf && sail !== 'stop' && !req && r.required_parts?.length > 0 && (
             <div className="o-ad" aria-label={t.adTag}>
               <span className="ad-tag">{t.adTag}</span>
               <b>
@@ -992,6 +1006,13 @@ export default function OwnerView({ vessel, vesselData }) {
             )}
             {sheet === 'light' && (
               <>
+                {st.hold && st.hold !== st.diag && (
+                  <div className="diag-row stop">
+                    <span>{LIGHT_ICON.stop}</span>
+                    <b>{reasonText({ kind: 'diag', diag: st.hold, held: true })}</b>
+                    <small>{t.sail.stop}</small>
+                  </div>
+                )}
                 {st.diag && (
                   <button
                     className={'diag-row ' + SAIL_LEVEL[sailOf(st.diag)]}
@@ -1099,4 +1120,13 @@ function MyParts({ parts, vessel, t }) {
 function withLocation(info, pos) {
   if (!pos) return info
   return { ...(info ?? {}), location: pos }
+}
+
+// 해결 전 빨강 진단 (이전 기록) → { result, at } · 없으면 null
+function openStop(prev) {
+  if (!prev || prev.resolved) return null
+  if (prev.hold) return prev.hold
+  const r = prev.result
+  if (r && !r.error && sailOf(r) === 'stop' && prev.req?.status !== 'done') return { result: r, at: prev.at }
+  return null
 }

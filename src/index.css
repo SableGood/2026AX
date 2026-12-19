@@ -1026,3 +1026,10 @@ em.load.l2 { background: #FFF1C7; color: #8A6100; }
 .sc-demo a { color: var(--teal-d); font-weight: 800; }
 .ld-scan { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 16px; border: 1.5px dashed #9FD8E2; font-size: 16px; font-weight: 900; color: var(--teal-d) !important; }
 .ld-scan span { font-size: 20px; }
+
+/* 확신 낮음 안내 (결과 화면) */
+.v-lowconf { background: #FFF8E6; border-color: #F2D48A; }
+.v-lowconf b { font-size: 18px; font-weight: 900; }
+.v-lowconf p { margin: 4px 0 0; font-size: 16px; line-height: 1.5; font-weight: 700; color: #5C4813; }
+.ld-404-links { text-align: center; margin-top: 16px; font-size: 17px; }
+.ld-404-links a { color: inherit; font-weight: 700; text-decoration: underline; }

@@ -4,7 +4,7 @@
 export const VESSELS = [
   { code: 'HL001', name: '한림호', ton: 4.9, owner: '김OO', port: '한림항', shift: 0 },
   { code: 'SG002', name: '서귀호', ton: 7.9, owner: '박OO', port: '서귀포항', shift: -10 },
-  { code: 'AW003', name: '애월호', ton: 2.5, owner: '이OO', port: '애월항', shift: 25 },
+  { code: 'AW003', name: '애월호', ton: 2.5, owner: '이OO', port: '애월항', shift: -15 },
 ]
 export const DEMO_CODE = 'HL001'
 export const vesselByCode = (code) => VESSELS.find((v) => v.code.toLowerCase() === String(code || '').toLowerCase()) ?? null
