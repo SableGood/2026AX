@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import QRCode from 'qrcode'
 import Viewer from '../components/Viewer'
 import TopNav from '../components/TopNav'
 import { PARTS, partById, SEVERITY } from '../lib/parts'
 import { confirmRepair, listRequests, sendQuote, setStatus, stageOf, subscribeRequests } from '../lib/requests'
 import { defaultSlots, LIVE_SHOP, PARTNER, slotLabel } from '../lib/shops'
-import { VESSELS, vesselUrl } from '../lib/vessels'
-import { loadVesselInfo, saveVesselInfo } from '../lib/vesselInfo'
+import VesselRegister from '../components/VesselRegister'
+import PartInfo from '../components/PartInfo'
 import { supabase } from '../lib/supabase'
 
 const fmt = (t) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -20,7 +19,6 @@ const slotText = (iso) => {
   const s = slotLabel(iso)
   return `${s.day} ${s.time}`
 }
-const canNfc = typeof window !== 'undefined' && 'NDEFReader' in window
 
 const STAGE_LABEL = ['새 요청', '접수', '견적 보냄', '예약 확정', '수리 완료']
 const STAGE_COLOR = ['#E00000', '#E0A526', '#0E7F92', '#0E7F92', '#1FA85A']
@@ -89,7 +87,7 @@ export default function ShopView() {
           완료 입력 · 정산
         </button>
         <button className={tab === 'register' ? 'on' : ''} onClick={() => setTab('register')}>
-          선박 등록
+          선박 정보 등록
         </button>
       </nav>
       {!supabase && <p className="s-warn">DB 미연결 · VITE_SUPABASE_URL / KEY 확인</p>}
@@ -97,7 +95,7 @@ export default function ShopView() {
       {flash && <div className="s-toast">🔔 새 요청 도착</div>}
 
       {tab === 'register' ? (
-        <Register />
+        <VesselRegister org="shop" orgName={LIVE_SHOP.name} />
       ) : (
         <div className="s-grid">
           <aside className="s-list">
@@ -158,6 +156,7 @@ export default function ShopView() {
                       <small>정비 조치: {active.action}</small>
                     </div>
                   </div>
+                  <ShipPartCard row={active} />
                 </section>
                 <QuotePanel key={active.id} row={active} onSaved={merge} onError={setError} />
               </>
@@ -413,157 +412,37 @@ function CompletePanel({ row, rows, onSaved, onError }) {
   )
 }
 
-// 선박 등록 (정비소 방문 시) · 기기 저장 + 선주 주소 · QR · NFC 태그
-const REG_PARTS = ['part_water_pump', 'part_sea_strainer', 'part_heat_exchanger', 'part_fuel_filter', 'part_oil_filter', 'part_alternator_belt', 'part_starter_motor', 'part_bilge_pump', 'part_exhaust_elbow', 'part_battery']
-
-function Register() {
-  const [code, setCode] = useState(VESSELS[0].code)
-  const v = VESSELS.find((x) => x.code === code)
-  const [info, setInfo] = useState(() => loadVesselInfo(code))
-  const [qr, setQr] = useState(null)
-  const [msg, setMsg] = useState(null)
-  const url = vesselUrl(code)
-
-  useEffect(() => {
-    QRCode.toDataURL(url, { width: 280, margin: 1, color: { dark: '#0b2530', light: '#ffffff' } }).then(setQr)
-  }, [url])
-
-  function pick(c) {
-    setCode(c)
-    setInfo(loadVesselInfo(c))
-  }
-  const set = (k, val) => setInfo((cur) => ({ ...cur, [k]: val }))
-  const consentOk = info.consent_history && info.consent_share
-
-  function save() {
-    saveVesselInfo(code, { ...info, registered_at: new Date().toISOString() })
-    setMsg('✅ 등록 완료 · 선주 폰으로 태그 터치하면 바로 열림')
-  }
-
-  async function writeNfc() {
-    try {
-      const nfc = new window.NDEFReader()
-      setMsg('📡 태그를 폰 뒷면에 대기…')
-      await nfc.write({ records: [{ recordType: 'url', data: url }] })
-      setMsg('✅ NFC 태그 기록 완료 · 기관실 입구에 부착')
-    } catch (e) {
-      setMsg('NFC 기록 실패 · ' + e.message)
-    }
-  }
-
-  const field = (k, label, ph) => (
-    <label className="s-field">
-      {label}
-      <input value={info[k] ?? ''} onChange={(e) => set(k, e.target.value)} placeholder={ph} />
-    </label>
-  )
-
+// 선박 · 엔진 · 해당 부품 (선박 DB 스냅샷 · 의뢰 시점 기준)
+function ShipPartCard({ row }) {
+  const info = row.part_info
+  if (!info)
+    return (
+      <div className="s-card s-ship">
+        <small className="lab">선박 · 부품 정보</small>
+        <small>등록 정보 없음 · '선박 정보 등록' 탭에서 {row.vessel_code ?? '선박'} 등록 시 다음 요청부터 함께 전달</small>
+      </div>
+    )
+  const v = info.vessel ?? {}
+  const e = info.engine ?? {}
   return (
-    <div className="s-reg">
-      <section className="s-form">
-        <div className="between">
-          <h2>
-            선박 등록 <small>정비 방문 시 · 선주와 함께 입력</small>
-          </h2>
-          <select value={code} onChange={(e) => pick(e.target.value)} aria-label="선박">
-            {VESSELS.map((x) => (
-              <option key={x.code} value={x.code}>
-                {x.name} ({x.code})
-              </option>
-            ))}
-          </select>
-        </div>
-        <small className="lab">선박 · 선주</small>
-        <div className="s-4">
-          <label className="s-field">
-            선박명
-            <input value={v.name} readOnly />
-          </label>
-          <label className="s-field">
-            선적항
-            <input value={v.port} readOnly />
-          </label>
-          <label className="s-field">
-            톤수
-            <input value={v.ton + 't'} readOnly />
-          </label>
-          {field('phone', '선주 연락처', '010-0000-0000')}
-        </div>
-        <small className="lab">엔진</small>
-        <div className="s-4">
-          {field('engine', '제조사 · 모델', '예: 얀마 4JH')}
-          {field('hp', '마력', '예: 54')}
-          {field('year', '설치 연도', '예: 2019')}
-          {field('hours', '누적 운항시간', '예: 2140')}
-        </div>
-        <small className="lab">주요 부품 · 3D 모델 연결</small>
-        <div className="s-parts">
-          {REG_PARTS.map((id) => {
-            const on = (info.parts ?? REG_PARTS).includes(id)
-            return (
-              <button
-                key={id}
-                className={on ? 'on' : ''}
-                onClick={() => set('parts', on ? (info.parts ?? REG_PARTS).filter((x) => x !== id) : [...(info.parts ?? REG_PARTS), id])}
-              >
-                {partById(id)?.label}
-              </button>
-            )
-          })}
-        </div>
-        <label className="s-field">
-          최근 정비 · 교체 이력
-          <input value={info.memo ?? ''} onChange={(e) => set('memo', e.target.value)} placeholder="예: 12/10 해수 스트레이너 청소 · 9/20 엔진오일 교체" />
-        </label>
-      </section>
-
-      <aside className="s-side2">
-        <section className="s-nfc">
-          {qr && <img src={qr} alt={`${v.name} QR`} />}
-          <div>
-            <small>NFC 태그 · QR 연결</small>
-            <b>{v.name} · {code}</b>
-            <span>{url.replace(/^https?:\/\//, '')}</span>
-            <div className="btns">
-              <button onClick={writeNfc} disabled={!canNfc} title={canNfc ? '' : 'Android Chrome 에서 가능'}>
-                📡 NFC 쓰기
-              </button>
-              <button onClick={() => navigator.clipboard?.writeText(url).then(() => setMsg('🔗 링크 복사됨'))}>🔗 링크</button>
-            </div>
-          </div>
-        </section>
-        <section className="s-card">
-          <h3>선주 동의</h3>
-          <label className="s-row">
-            <input type="checkbox" checked={Boolean(info.consent_history)} onChange={(e) => set('consent_history', e.target.checked)} />
-            <span>
-              선박 · 정비 이력 저장 및 활용 <em className="req">필수</em>
-            </span>
-          </label>
-          <label className="s-row">
-            <input type="checkbox" checked={Boolean(info.consent_share)} onChange={(e) => set('consent_share', e.target.checked)} />
-            <span>
-              진단 요청 시 정비소 전달 <em className="req">필수</em>
-            </span>
-          </label>
-          <label className="s-row">
-            <input type="checkbox" checked={Boolean(info.consent_stats)} onChange={(e) => set('consent_stats', e.target.checked)} />
-            <span>
-              익명 통계 · 제휴 분석 활용 <em>선택</em>
-            </span>
-          </label>
-        </section>
-        <section className="s-tip">
-          <b>선주 폰 안내</b>
-          태그 터치 → 바로 열림 · 앱 설치 · 가입 없음
-          <br />홈 화면 추가 시 바다에서도 사용
-        </section>
-        {msg && <p className="s-ok">{msg}</p>}
-        <button className="s-cta" onClick={save} disabled={!consentOk}>
-          {consentOk ? '등록 완료' : '필수 동의 후 등록'}
-        </button>
-        <small className="s-mini">데모: 등록 정보는 이 PC에만 저장</small>
-      </aside>
+    <div className="s-card s-ship">
+      <div className="between">
+        <small className="lab">선박 · 부품 정보 · 선박 DB</small>
+        <small>
+          등록 {v.reg_type === 'komsa' ? 'KOMSA' : '정비소'} {v.reg_org ?? ''}
+        </small>
+      </div>
+      <dl className="s-dl">
+        <dt>선박</dt>
+        <dd>
+          {v.name} ({v.code}) · {[v.kind, v.ton != null && v.ton + 't', v.port].filter(Boolean).join(' · ')}
+        </dd>
+        <dt>선주</dt>
+        <dd>{[v.owner, v.phone].filter(Boolean).join(' · ') || '-'}</dd>
+        <dt>엔진</dt>
+        <dd>{[e.model, e.hp && e.hp + '마력', e.year && e.year + '년 설치', e.hours != null && Number(e.hours).toLocaleString('ko-KR') + '시간'].filter(Boolean).join(' · ') || '-'}</dd>
+      </dl>
+      {info.part && <PartInfo p={info.part} shop />}
     </div>
   )
 }

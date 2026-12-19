@@ -41,12 +41,21 @@ export default function Landing() {
           </span>
           <Chev size={30} />
         </Link>
+        <small className="ld-sub-h">기관 · 정비소용</small>
         <div className="ld-sub">
-          <Link to="/shop">
-            <IcTools className="ld-sic" aria-hidden="true" /> 정비소
+          <Link to="/register">
+            <IcClip className="ld-sic" aria-hidden="true" />
+            <span>
+              선박 정보 등록
+              <small>KOMSA · 정비소 입력</small>
+            </span>
           </Link>
-          <Link to="/inspect">
-            <IcClip className="ld-sic" aria-hidden="true" /> 점검원
+          <Link to="/shop">
+            <IcTools className="ld-sic" aria-hidden="true" />
+            <span>
+              정비소 접수
+              <small>견적 · 예약 · 정산</small>
+            </span>
           </Link>
         </div>
       </nav>

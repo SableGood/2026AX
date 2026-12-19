@@ -471,31 +471,6 @@ body:has(.vt) { background: #DDEFF2; }
 .app.staff .toast { background: #FF0000; }
 .app.staff .view-tabs { display: none; }
 
-/* ── 점검원 (/inspect) ── */
-.inspect { max-width: 720px; margin: 0 auto; width: 100%; }
-.inspect .topbar { background: #fff; border-bottom: 1px solid #DCECEF; padding: 10px 14px; display: flex; align-items: center; }
-.inspect .status { font-size: 12px; color: var(--ink2); display: flex; align-items: center; gap: 4px; }
-.ins { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
-.ins-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.vt .ins-list button { width: 100%; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; text-align: left; align-items: center; padding: 10px 14px; }
-.ins-list i { grid-row: 1 / 3; width: 18px; height: 18px; border-radius: 50%; }
-.ins-list b { font-size: 18px; }
-.ins-list small { grid-column: 2; font-size: 14px; color: var(--ink2); font-weight: 600; }
-.vt .ins-list button.on { border-color: var(--teal-d); background: var(--teal-l); }
-.ins-card { background: #fff; border: 2px solid #CFE3E8; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.ins-card h2 { margin: 0; font-size: 22px; font-weight: 900; }
-.ins-card h2 small { font-size: 14px; color: var(--ink2); font-weight: 600; margin-left: 6px; }
-.ins-qr { display: flex; align-items: center; gap: 14px; }
-.ins-qr img { width: 132px; height: 132px; border-radius: 12px; border: 2px solid #E3EEF1; flex: none; }
-.ins-url { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.ins-url a { font-size: 17px; font-weight: 800; color: var(--teal-d); word-break: break-all; }
-.ins-url small { font-size: 13px; color: var(--ink2); }
-.ins-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.vt .ins-btns button { font-size: 15px; padding: 6px 4px; }
-.vt .ins-main { min-height: 56px; border: none; background: var(--teal-d); color: #fff; font-size: 19px; font-weight: 900; }
-.ins-msg { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--teal-l); font-weight: 800; }
-.ins-card .note { margin: 0; font-size: 13px; color: var(--ink2); }
-.ins-dev { align-self: center; font-size: 13px; color: var(--ink2); }
 @media (min-width: 900px) and (min-aspect-ratio: 1/1) {
   .app.staff { grid-template-rows: auto 1fr; }
 }
@@ -755,7 +730,8 @@ body:has(.vt) { background: #DDEFF2; }
 .ld-hero h1 { font-size: 48px; }
 .ld-hero p { font-size: 18px; color: var(--ink2); }
 .ld-flow { grid-template-columns: 1fr 1fr !important; gap: 14px; max-width: none; }
-.ld-flow li { gap: 4px; padding: 18px 8px 16px; border: 1.5px solid #DCECEF; border-radius: 20px; box-shadow: 0 4px 0 #DCECEF; }
+/* 기능 소개 = 버튼 아님 → 테두리 · 그림자 없이 평면 */
+.ld-flow li { gap: 4px; padding: 10px 6px 8px; background: none; border: none; border-radius: 0; box-shadow: none; }
 .ld-ic { width: 46px; height: 46px; margin-bottom: 4px; }
 .ld-flow b { font-size: 18px; }
 .ld-flow small { font-size: 13px; }
@@ -764,7 +740,10 @@ body:has(.vt) { background: #DDEFF2; }
 .ld-main img { width: 64px; height: 64px; }
 .ld-main span { flex: 1; }
 .ld-main b { font-size: 21px; }
-.ld-sub a { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid #DCECEF; box-shadow: 0 4px 0 #DCECEF; font-size: 18px; font-weight: 900; }
+.ld-sub a { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1.5px solid #DCECEF; box-shadow: 0 4px 0 #DCECEF; font-size: 17px; font-weight: 900; padding: 12px 6px; text-align: left; }
+.ld-sub a span { display: flex; flex-direction: column; line-height: 1.25; }
+.ld-sub a small { font-size: 12px; font-weight: 700; color: var(--ink2); }
+.ld-sub-h { font-size: 13px; font-weight: 800; color: var(--ink2); margin: 4px 0 -6px 4px; }
 .ld-sic { width: 28px; height: 28px; }
 
 /* 선주 홈 헤더 */
@@ -948,3 +927,72 @@ em.load.l2 { background: #FFF1C7; color: #8A6100; }
 .o-rec small { font-size: 14px; font-weight: 700; color: var(--ink); }
 .o-rec em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink2); margin-top: 2px; }
 .o-map .peak { fill: #DDEFD8; }
+
+/* ═════════ 12/19 선박 정보 등록 · 부품 DB ═════════ */
+.reg-page { height: auto; min-height: 100dvh; overflow: visible; }
+.reg-page .s-reg { overflow: visible; }
+.r-reg { grid-template-columns: minmax(0, 2.2fr) minmax(280px, 1fr); }
+.r-org { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; }
+.r-org input { min-height: 40px; }
+.r-seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.vt .r-seg button { border: none; border-radius: 0; min-height: 40px; padding: 0 14px; font-size: 14px; background: #fff; }
+.vt .r-seg button.on { background: var(--teal-d); color: #fff; }
+.r-src { font-size: 12px; color: var(--ink2); }
+.r-table { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 13px; }
+.r-tr { display: grid; grid-template-columns: 44px minmax(150px, 1.4fr) minmax(150px, 1.4fr) 130px minmax(140px, 1.3fr) 78px; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--line); }
+.r-tr.head { border-top: none; background: #F2F6F8; font-size: 12px; font-weight: 800; color: var(--ink2); }
+.r-tr.off { opacity: 0.5; }
+.r-tr input[type='checkbox'] { width: 20px; height: 20px; }
+.r-tr input:not([type='checkbox']) { width: 100%; min-height: 34px; font-size: 13px; padding: 4px 8px; }
+.r-tr .nm { display: flex; flex-direction: column; min-width: 0; }
+.r-tr .nm b { font-size: 14px; }
+.r-tr .nm small { font-size: 11px; color: var(--ink2); line-height: 1.3; }
+.r-tr .cy { font-size: 12px; line-height: 1.35; color: #2F4553; }
+.r-tr .dd { font-weight: 900; font-size: 13px; text-align: right; }
+.dd.over, .p-dd.over { color: #E00000; }
+.dd.soon, .p-dd.soon { color: #B7791F; }
+.dd.ok, .p-dd.ok { color: #1FA85A; }
+.vt em.draft { font-style: normal; font-size: 11px; font-weight: 800; color: #8A6D1F; background: #FFF4D6; border-radius: 6px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; }
+.r-qr-empty { width: 120px; height: 120px; border-radius: 12px; border: 2px dashed var(--line); display: grid; place-items: center; font-size: 12px; color: var(--ink2); flex: none; }
+.s-nfc a { font-weight: 800; color: var(--teal-d); word-break: break-all; }
+@media (max-width: 1100px) {
+  .r-reg { grid-template-columns: 1fr; }
+  .r-tr { grid-template-columns: 32px 1fr 1fr; }
+  .r-tr.head { display: none; }
+  .r-tr .cy, .r-tr .dd { grid-column: 2 / 4; text-align: left; }
+  .r-tr > span:nth-child(3), .r-tr > span:nth-child(4) { grid-column: auto; }
+  .r-org { grid-template-columns: 1fr; }
+}
+
+/* 부품 정보 카드 (선주 결과 · 정비소 접수함) */
+.p-info { display: flex; flex-direction: column; gap: 8px; }
+.p-info-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.p-info-h b { font-size: 19px; font-weight: 900; }
+.vt .p-dd { font-style: normal; font-size: 14px; font-weight: 900; padding: 2px 10px; border-radius: 999px; background: #F2F6F8; }
+.p-info dl { margin: 0; display: flex; flex-direction: column; }
+.p-info dl > div { display: grid; grid-template-columns: 92px 1fr; gap: 10px; padding: 7px 0; border-top: 1px solid #E6EEF1; }
+.p-info dt { font-size: 14px; color: var(--ink2); font-weight: 700; }
+.p-info dd { margin: 0; font-size: 16px; font-weight: 800; word-break: keep-all; }
+.p-info.shop { margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.p-info.shop .p-info-h b { font-size: 16px; }
+.p-info.shop dl > div { grid-template-columns: 84px 1fr; padding: 4px 0; }
+.p-info.shop dt { font-size: 12px; }
+.p-info.shop dd { font-size: 13px; font-weight: 700; }
+.vt .s-card.s-ship em { color: inherit; }
+.s-ship { grid-column: 1 / -1; }
+.s-dl { margin: 0; display: grid; grid-template-columns: 48px 1fr; gap: 3px 10px; font-size: 13px; }
+.s-dl dt { color: var(--ink2); font-weight: 800; }
+.s-dl dd { margin: 0; font-weight: 700; }
+
+/* 선주 · 내 배 부품 (정비 이력 시트) */
+.o-myparts { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.o-myparts h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.o-myparts ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.o-myparts li { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-top: 1px solid #E6EEF1; }
+.o-myparts li div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.o-myparts li b { font-size: 16px; }
+.o-myparts li small { font-size: 12px; color: var(--ink2); line-height: 1.35; }
+.o-myparts li em { font-style: normal; font-weight: 900; font-size: 15px; white-space: nowrap; }
+.o-myparts li.over em { color: #E00000; }
+.o-myparts li.soon em { color: #B7791F; }
+.o-myparts li.ok em { color: #1FA85A; }
