@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Viewer from '../components/Viewer'
 import MaintCard from '../components/MaintCard'
+import { Chev, IcCam, IcClock, IcGlobe, IcMic } from '../components/Icons'
 import { MOCK_MODE, useDiagnosis } from '../hooks/useDiagnosis'
 import { partById, SEVERITY } from '../lib/parts'
 import { dict, LANGS, langByCode, loadLang, partLabel, saveLang, SAMPLE_LABELS } from '../lib/i18n'
@@ -9,7 +10,7 @@ import { LIGHT_COLOR, SAIL_LEVEL, vesselStatus } from '../lib/status'
 import { sailOf } from '../lib/gemini'
 import { bookSlot, getRequest, sendRepairRequest, stageOf, subscribeRequests } from '../lib/requests'
 import { SAMPLES } from '../lib/samples'
-import { SHOPS, PARTNER, slotLabel } from '../lib/shops'
+import { LIVE_SHOP, SHOPS, PARTNER, slotLabel } from '../lib/shops'
 import { addHistory, loadHistory } from '../lib/history'
 import { makeThumb } from '../lib/image'
 import { supabase } from '../lib/supabase'
@@ -104,7 +105,6 @@ export default function OwnerView({ vessel }) {
   const r = d.result
   const ok = r && !r.error
   const sevOf = (k) => (SEVERITY[k] ? { ...SEVERITY[k], label: t.sev[k] } : null)
-  const sev = ok && r.part_id === selectedId ? sevOf(r.severity) : null
   const crew = ok && lang !== 'ko' && r.crew_lang === lang ? r.crew : null
   const part = ok ? partById(r.part_id) : null
   const pName = (p) => partLabel(p, lang)
@@ -292,7 +292,7 @@ export default function OwnerView({ vessel }) {
 
   const back = (to = 'home') => (
     <button className="o-back" onClick={() => (to === 'home' ? goHome() : setScreen(to))} aria-label={t.home}>
-      ←
+      <Chev size={18} style={{ transform: 'scaleX(-1)' }} /> {t.goBack}
     </button>
   )
   const header = (title, sub, to) => (
@@ -307,6 +307,42 @@ export default function OwnerView({ vessel }) {
           🌐<span>{lang.toUpperCase()}</span>
         </button>
       )}
+    </header>
+  )
+
+  // 시안 선박 줄: 아바타 + 이름 + 톤수 배지 / 항구 · 주소 (+ 오른쪽 배지)
+  const shipRow = (right) => (
+    <div className="v-ship">
+      <img src="/vetali.webp" alt="" className="v-avatar" />
+      <div className="v-name">
+        <b>
+          {vessel.name} <em>{vessel.ton}t</em>
+        </b>
+        <small>
+          <i /> {vessel.port} · /v/{vessel.code}
+        </small>
+      </div>
+      {right}
+    </div>
+  )
+  const homeHeader = (
+    <header className="v-head">
+      {shipRow()}
+      <div className="v-tools">
+        <button className="v-pillbtn" onClick={() => setSheet('history')}>
+          <IcClock width="20" height="20" /> {t.history}
+        </button>
+        <label className="v-pillbtn v-lang">
+          <IcGlobe width="20" height="20" />
+          <select value={lang} onChange={(e) => setLang(e.target.value)} aria-label={t.langPick}>
+            {LANGS.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
     </header>
   )
 
@@ -336,14 +372,27 @@ export default function OwnerView({ vessel }) {
   if (screen === 'home') {
     body = (
       <main className="o-home">
-        <button className={'light-card ' + st.level} style={{ '--lc': LIGHT_COLOR[st.level] }} onClick={() => setSheet('light')}>
-          <img src={MOOD_IMG[st.level]} alt="배탈이" className={'o-mascot' + (d.busy ? ' thinking' : '')} />
-          <div className="light-text">
-            <span className="light-dot">{LIGHT_ICON[st.level]}</span>
-            <b>{t.status[st.level]}</b>
-            <small>{reason}</small>
-            {moreN > 0 && <em className="light-n">{t.more(moreN)} ›</em>}
+        <button className={'v-card ' + st.level} style={{ '--lc': LIGHT_COLOR[st.level] }} onClick={() => setSheet('light')}>
+          <div className="v-card-top">
+            <span className="v-pill">
+              <i /> {t.pillState} · {t.pill[st.level]}
+            </span>
+            {inspected && <small>{t.lastCheck(`${new Date(inspected).getMonth() + 1}.${String(new Date(inspected).getDate()).padStart(2, '0')}`)}</small>}
           </div>
+          <img src={MOOD_IMG[st.level]} alt="배탈이" className={'o-mascot' + (d.busy ? ' thinking' : '')} />
+          <h1 className="v-headline">
+            {t.headline[st.level](vessel.name).map((x, i) => (
+              <span key={i}>{x}</span>
+            ))}
+          </h1>
+          {st.level === 'ok' ? (
+            <p className="v-hint">{t.hintOk}</p>
+          ) : (
+            <p className="v-hint reason">
+              {reason}
+              {moreN > 0 && <em className="light-n">{t.more(moreN)} ›</em>}
+            </p>
+          )}
         </button>
 
         {req && !req.pending && stage >= 2 && !last?.ack && (
@@ -357,17 +406,25 @@ export default function OwnerView({ vessel }) {
           </button>
         )}
 
-        <div className="o-actions">
-          <button className="o-big mic" onClick={d.toggleMic} disabled={!d.speech.supported || d.busy}>
-            <span className="ico">🎤</span>
-            <span>{t.sayIt}</span>
-          </button>
-          <button className="o-big cam" onClick={() => d.fileRef.current?.click()} disabled={d.photoBusy || d.busy}>
-            <span className="ico">📷</span>
-            <span>{t.camLabel}</span>
-          </button>
-          <input ref={d.fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
-        </div>
+        <button className="v-mic" onClick={d.toggleMic} disabled={!d.speech.supported || d.busy}>
+          <span className="v-mic-ic">
+            <IcMic width="44" height="44" />
+          </span>
+          <span className="v-mic-t">
+            <b>{t.explain}</b>
+            <small>{t.explainSub}</small>
+          </span>
+          <Chev size={30} />
+        </button>
+        <button className="v-photo" onClick={() => d.fileRef.current?.click()} disabled={d.photoBusy || d.busy}>
+          <IcCam width="44" height="44" />
+          <span>
+            <b>{t.photoOpt}</b>
+            <small>{t.photoSub}</small>
+          </span>
+          <Chev size={24} />
+        </button>
+        <input ref={d.fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
 
         {(typing || !d.speech.supported) && (
           <div className="o-type">
@@ -385,7 +442,6 @@ export default function OwnerView({ vessel }) {
           </div>
         )}
         <div className="o-foot">
-          {inspected && <span>✅ {t.lastInspect(dateLabel(inspected))}</span>}
           {!typing && d.speech.supported && (
             <button className="o-link" onClick={() => setTyping(true)}>
               {t.instead}
@@ -453,46 +509,97 @@ export default function OwnerView({ vessel }) {
       </>
     )
   } else if (screen === 'result' && ok) {
+    const sevKey = SEVERITY[r.severity] ? r.severity : 'medium'
+    const symptomKo = r.symptom_ko || last?.symptom || d.fullText || '-'
     body = (
       <>
-        {header(null, sail === 'stop' ? t.safetySub : null)}
-        <div className="o-stage">
-          <Viewer
-            selectedId={selectedId}
-            view={view}
-            setView={setView}
-            onPick={(id) => setSelectedId(id)}
-            sev={sev}
-            light
-            hint={false}
-            labels={{ engine: t.engineRoom, ship: t.wholeShip }}
-            partName={pName}
-          />
-          <Mood level={level} t={t} />
-        </div>
-        <section className="o-result">
-          <div className="o-chips-row">
-            <span className={'o-verdict ' + level} style={{ '--lc': LIGHT_COLOR[level] }}>
-              {LIGHT_ICON[level]} {t.sail[sail]}
-            </span>
-            {typeof r.confidence === 'number' && <span className="o-conf">{t.conf(r.confidence)}</span>}
+        <header className="v-rhead">
+          {back()}
+          <b>{t.resultTitle}</b>
+        </header>
+        <section className="o-result v-result">
+          {shipRow(
+            <span className={'v-pill ' + level} style={{ '--lc': LIGHT_COLOR[level] }}>
+              <i /> {t.sailPill[sail]}
+            </span>,
+          )}
+          <div className="v-duo">
+            <div className="v-box">
+              <span className="v-chip teal">{t.model3d}</span>
+              <div className="v-3d">
+                <Viewer selectedId={selectedId} view={view} setView={setView} onPick={(id) => setSelectedId(id)} light compact hint={false} />
+                <button className="v-zoom" onClick={() => setShow3d('big')} aria-label={t.enlarge}>
+                  ⤢
+                </button>
+              </div>
+              <small>{t.partMark(pName(part) ?? r.part_id)}</small>
+            </div>
+            <div className={'v-box mood ' + level} style={{ '--lc': LIGHT_COLOR[level] }}>
+              <span className="v-chip red">{t.shipState}</span>
+              <img src={MOOD_IMG[level]} alt={'배탈이 · ' + t.mood[level].label} />
+              <small>{t.moodLine[level]}</small>
+            </div>
           </div>
-          <div className="o-diag">
-            <b>{pName(part) ?? r.part_id}</b>
-          </div>
-          {r.offline && <p className="o-err">📵 오프라인 임시 진단 (AI 아님)</p>}
-          <Bi className="o-summary" main={crew?.summary || r.summary} ko={crew ? r.summary : null} />
 
-          <h2 className="o-h">🚨 {t.now}</h2>
-          <ol className="o-steps">
-            {steps.map((s, i) => (
-              <li key={i}>
-                <span className="n">{i + 1}</span>
-                <Bi main={s} ko={crew ? r.emergency_steps[i] : null} />
-              </li>
-            ))}
-          </ol>
-          {r.required_parts?.length > 0 && <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>}
+          <div className="v-panel">
+            <div className="v-panel-h">
+              <h2>
+                <i className="red" /> {t.resultTitle}
+              </h2>
+              <span className={'v-urg ' + sevKey}>
+                {t.urgency} · {t.sev[sevKey]}
+              </span>
+            </div>
+            <div className="v-cause">
+              <small>{t.suspectCause}</small>
+              <b>{pName(part) ?? r.part_id}</b>
+              <Bi main={crew?.summary || r.summary} ko={crew ? r.summary : null} />
+              {typeof r.confidence === 'number' && <em>{t.conf(r.confidence)}</em>}
+            </div>
+            {r.offline && <p className="o-err">📵 오프라인 임시 진단 (AI 아님)</p>}
+            <h3>{t.first3}</h3>
+            <ol className="v-steps">
+              {steps.map((x, i) => {
+                const [main, ...rest] = String(x).split(' · ')
+                return (
+                  <li key={i}>
+                    <span className="n">{i + 1}</span>
+                    <div>
+                      <b>{main}</b>
+                      {rest.length > 0 && <small>{rest.join(' · ')}</small>}
+                      {crew && r.emergency_steps[i] && <small className="ko-sub">🇰🇷 {r.emergency_steps[i]}</small>}
+                    </div>
+                  </li>
+                )
+              })}
+            </ol>
+            {r.required_parts?.length > 0 && <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>}
+            {r.safety?.rules?.length > 0 && <p className="o-note">🛡 안전 규칙 · {r.safety.rules.map((x) => x.label ?? x.id).join(' · ')}</p>}
+          </div>
+
+          <div className="v-panel">
+            <div className="v-panel-h">
+              <h2>
+                <i /> {t.handover}
+              </h2>
+              <span className="v-ready">{req && !req.pending ? t.sentBadge : t.ready}</span>
+            </div>
+            <dl className="v-table">
+              <dt>{t.hoShip}</dt>
+              <dd>
+                {vessel.name} ({vessel.ton}t · {vessel.port})
+              </dd>
+              <dt>{t.hoSymptom}</dt>
+              <dd>{symptomKo}</dd>
+              <dt>{t.hoFiles}</dt>
+              <dd>{t.hoFileList(Boolean(d.photo))}</dd>
+              <dt>{t.hoShop}</dt>
+              <dd>
+                {LIVE_SHOP.name} ({LIVE_SHOP.km}km · {t.shopOpen})
+              </dd>
+            </dl>
+          </div>
+
           {sail !== 'stop' && !req && r.required_parts?.length > 0 && (
             <div className="o-ad" aria-label={t.adTag}>
               <span className="ad-tag">{t.adTag}</span>
@@ -503,28 +610,43 @@ export default function OwnerView({ vessel }) {
             </div>
           )}
         </section>
-        <div className="o-cta-bar">
+        <div className="o-cta-bar v-cta-bar">
           {reqBar || (
             <>
-              {sail !== 'stop' && <p className="o-ask">{t.howNow}</p>}
-              <div className="o-two">
-                {sail === 'stop' ? (
-                  <a className="o-122" href="tel:122">
-                    {t.call122}
-                  </a>
-                ) : (
-                  <button className="o-ok" onClick={solved}>
-                    ✓ {t.solved}
-                  </button>
-                )}
-                <button className="o-cta" onClick={() => setScreen('request')} disabled={!supabase}>
-                  {supabase ? t.toShop : t.noShop}
+              <button className="v-send" onClick={() => setScreen('request')} disabled={!supabase}>
+                {supabase ? t.sendHandover : t.noShop} <Chev size={22} />
+              </button>
+              {sail === 'stop' ? (
+                <a className="v-sublink red" href="tel:122">
+                  {t.call122}
+                </a>
+              ) : (
+                <button className="v-sublink" onClick={solved}>
+                  ✓ {t.solvedLink}
                 </button>
-              </div>
+              )}
             </>
           )}
           {sendError && <p className="o-err">{sendError}</p>}
         </div>
+        {show3d === 'big' && (
+          <div className="v-big3d">
+            <Viewer
+              selectedId={selectedId}
+              view={view}
+              setView={setView}
+              onPick={(id) => setSelectedId(id)}
+              sev={sevOf(r.severity)}
+              light
+              hint={false}
+              labels={{ engine: t.engineRoom, ship: t.wholeShip }}
+              partName={pName}
+            />
+            <button className="v-close" onClick={() => setShow3d(true)} aria-label={t.close}>
+              ✕
+            </button>
+          </div>
+        )}
       </>
     )
   } else if (screen === 'request' && ok) {
@@ -764,7 +886,7 @@ export default function OwnerView({ vessel }) {
   return (
     <div className="vt owner2">
       {!online && <div className="offline-bar">📵 오프라인 · 저장된 화면 · 요청은 연결되면 자동 전송</div>}
-      {screen === 'home' && header()}
+      {screen === 'home' && homeHeader}
       {body}
 
       {/* 말하는 중 · 분석 중: 화면 전체 덮개 */}
@@ -800,7 +922,9 @@ export default function OwnerView({ vessel }) {
                   ? '🌐 ' + t.langPick
                   : sheet === 'light'
                     ? `${LIGHT_ICON[st.level]} ${t.status[st.level]}`
-                    : '📷 ' + t.photoGot}
+                    : sheet === 'history'
+                      ? `${vessel.name} ${t.history}`
+                      : '📷 ' + t.photoGot}
               </b>
               <button className="o-icon" onClick={() => setSheet(null)} aria-label={t.close}>
                 ✕
@@ -850,6 +974,26 @@ export default function OwnerView({ vessel }) {
                   ☑ {t.precheck}
                 </button>
                 <p className="o-mini center">{t.basis}</p>
+              </>
+            )}
+            {sheet === 'history' && (
+              <>
+                {loadHistory(code).length === 0 ? (
+                  <p className="o-mini">{t.noHistory}</p>
+                ) : (
+                  <ol className="o-hist">
+                    {loadHistory(code)
+                      .slice(0, 10)
+                      .map((h, i) => (
+                        <li key={i}>
+                          <span>{dateLabel(h.at)}</span>
+                          <b>{h.title}</b>
+                          <em>{h.kind === 'shop' ? t.byShop : t.bySelf}</em>
+                        </li>
+                      ))}
+                  </ol>
+                )}
+                <MaintCard t={t} lang={lang} code={code} bare onChange={() => setTick((n) => n + 1)} />
               </>
             )}
             {sheet === 'photo' && (
