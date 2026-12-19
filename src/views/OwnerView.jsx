@@ -100,6 +100,7 @@ export default function OwnerView({ vessel }) {
       update({ result: json, symptom: text, at: new Date().toISOString(), req: null })
       setSheet(null)
       setScreen('result')
+      autoRead.current = true
     },
     '',
     last?.result ?? null,
@@ -114,6 +115,9 @@ export default function OwnerView({ vessel }) {
   const tts = useSpeak(langByCode(lang).speech)
   // 화면이 바뀌면 읽기 중단
   useEffect(() => tts.stop(), [screen]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 새 진단 결과 → 자동으로 읽기 (모바일 자동재생 제한 대비: 첫 터치 때 음성 잠금 해제)
+  const autoRead = useRef(false)
+  useEffect(() => tts.unlockOnTouch(), []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 신호등: 점검 주기 + 마지막 진단(수리 완료 · 해결됨 전까지)
   const st = vesselStatus(code, last ? { ...last, req } : null)
@@ -290,7 +294,14 @@ export default function OwnerView({ vessel }) {
   }
 
   // AI 음성 출력: 진단 요약 + 응급조치 (선택 언어)
-  const speakLines = ok ? [pName(part), crew?.summary || r.summary, t.first3, ...steps.map((x, i) => `${i + 1}. ${x}`)] : []
+  const speakLines = ok ? [crew?.summary || r.summary, ...steps.map((x, i) => `${i + 1}. ${x}`)] : []
+  useEffect(() => {
+    if (!autoRead.current || !ok || screen !== 'result') return
+    autoRead.current = false
+    const id = setTimeout(() => tts.speak(speakLines), 400)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen, r])
   const speakBtn = tts.supported && ok && (
     <button className={'v-speak' + (tts.speaking ? ' on' : '')} onClick={() => tts.toggle(speakLines)} aria-pressed={tts.speaking}>
       {tts.speaking ? '⏹ ' + t.listenStop : '🔊 ' + t.listen}
@@ -526,7 +537,6 @@ export default function OwnerView({ vessel }) {
       </>
     )
   } else if (screen === 'result' && ok) {
-    const sevKey = SEVERITY[r.severity] ? r.severity : 'medium'
     const symptomKo = r.symptom_ko || last?.symptom || d.fullText || '-'
     body = (
       <>
@@ -542,33 +552,20 @@ export default function OwnerView({ vessel }) {
           )}
           <div className="v-duo">
             <div className="v-box">
-              <span className="v-chip teal">{t.model3d}</span>
               <div className="v-3d">
                 <Viewer selectedId={selectedId} view={view} setView={setView} onPick={(id) => setSelectedId(id)} light compact hint={false} />
                 <button className="v-zoom" onClick={() => setShow3d('big')} aria-label={t.enlarge}>
                   ⤢
                 </button>
               </div>
-              <small>{t.partMark(pName(part) ?? r.part_id)}</small>
             </div>
             <div className={'v-box mood ' + level} style={{ '--lc': LIGHT_COLOR[level] }}>
-              <span className="v-chip red">{t.shipState}</span>
               <img src={MOOD_IMG[level]} alt={'배탈이 · ' + t.mood[level].label} />
-              <small>{t.moodLine[level]}</small>
             </div>
           </div>
 
           <div className="v-panel">
-            <div className="v-panel-h">
-              <h2>
-                <i className="red" /> {t.resultTitle}
-              </h2>
-              <span className={'v-urg ' + sevKey}>
-                {t.urgency} · {t.sev[sevKey]}
-              </span>
-            </div>
             <div className="v-cause">
-              <small>{t.suspectCause}</small>
               <b>{pName(part) ?? r.part_id}</b>
               <Bi main={crew?.summary || r.summary} ko={crew ? r.summary : null} />
               {typeof r.confidence === 'number' && <em>{t.conf(r.confidence)}</em>}
@@ -604,17 +601,11 @@ export default function OwnerView({ vessel }) {
               <h2>
                 <i /> {t.handover}
               </h2>
-              <span className="v-ready">{req && !req.pending ? t.sentBadge : t.ready}</span>
+              {req && !req.pending && <span className="v-ready">{t.sentBadge}</span>}
             </div>
             <dl className="v-table">
-              <dt>{t.hoShip}</dt>
-              <dd>
-                {vessel.name} ({vessel.ton}t · {vessel.port})
-              </dd>
               <dt>{t.hoSymptom}</dt>
               <dd>{symptomKo}</dd>
-              <dt>{t.hoFiles}</dt>
-              <dd>{t.hoFileList(Boolean(d.photo))}</dd>
               <dt>{t.hoShop}</dt>
               <dd>
                 {LIVE_SHOP.name} ({LIVE_KM(PORTS[vessel.port])}km · {t.shopOpen})
