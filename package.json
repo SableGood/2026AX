@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "eval": "node scripts/eval.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

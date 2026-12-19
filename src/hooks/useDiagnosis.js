@@ -5,6 +5,7 @@ import { compressImage } from '../lib/image'
 import { useSpeech } from './useSpeech'
 import { isNetworkError } from '../lib/offline'
 import { langByCode } from '../lib/i18n'
+import { applySafety } from '../lib/safety'
 
 // 통신 두절 시: 기기에 내장된 증상 예시로 임시 진단 (AI 아님 · 화면에 표시)
 async function offlineAnalyze(text, photo, lang) {
@@ -53,6 +54,8 @@ export function useDiagnosis(onResult, initialText = SAMPLES[0].text, initialRes
           json = await offlineAnalyze(fullText, photo, lang)
         }
       }
+      // 안전 규칙: AI·샘플·오프라인 결과 모두 같은 규칙으로 신호등 상향 (하향 없음)
+      json = applySafety(json, fullText, lang)
       setResult(json)
       onResult?.(json, fullText)
     } catch (e) {
