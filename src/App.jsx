@@ -42,6 +42,11 @@ function OwnerRoute({ code, local }) {
     return (
       <div className="vt landing">
         <p className="ld-404">{vd.state === 'loading' ? '⏳ 선박 정보 불러오는 중…' : `🚢 ${dict(loadLang()).vesselUnknown} · ${code}`}</p>
+        {vd.state !== 'loading' && (
+          <p className="ld-404-links">
+            <a href="/scan">QR 다시 스캔</a> · <a href="/">처음 화면</a>
+          </p>
+        )}
       </div>
     )
   return <OwnerView key={vessel.code} vessel={vessel} vesselData={vd} />

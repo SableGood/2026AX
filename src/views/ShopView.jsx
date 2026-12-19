@@ -376,7 +376,7 @@ function CompletePanel({ row, rows, onSaved, onError }) {
               <small>현장 확인</small>
             </div>
           </div>
-          <small>확정 결과 → 선박 이력 · AI 판단 기준 갱신</small>
+          <small>확정 결과 → 선박 이력 · AI 진단과 비교 기록</small>
         </section>
         <section className="s-card">
           <h3>정산</h3>
@@ -390,7 +390,7 @@ function CompletePanel({ row, rows, onSaved, onError }) {
           </div>
           <div className="s-kv">
             <span>중개 수수료</span>
-            <b>[수수료율 협의 전]</b>
+            <b>수수료율 협의 중 (데모 미산정)</b>
           </div>
           <small className="s-mini">기존 고객 재방문 · 무료 또는 저율 검토 / 신규 유입 · 수수료</small>
         </section>

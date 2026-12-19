@@ -11,10 +11,16 @@ export function vesselStatus(code, last) {
   const sched = getSchedule(code)
   const r = last?.result
   const open = r && !r.error && !last?.resolved && last?.req?.status !== 'done' && sailOf(r) !== 'go' ? r : null
+  // 빨강 유지: 앞선 빨강 진단이 해결 전이면 다음 진단이 노랑이어도 빨강 (OwnerView openStop)
+  const hold = !last?.resolved && last?.hold?.result && sailOf(last.hold.result) === 'stop' ? last.hold.result : null
   const due = sched.filter((m) => m.level !== 'ok') // 지남 → 임박 순
-  const reasons = [...(open ? [{ kind: 'diag', diag: open }] : []), ...due.map((m) => ({ kind: 'maint', maint: m }))]
-  const level = open && sailOf(open) === 'stop' ? 'stop' : reasons.length ? 'warn' : 'ok'
-  return { level, reasons, diag: open, sched, next: sched[0] }
+  const reasons = [
+    ...(hold ? [{ kind: 'diag', diag: hold, held: true }] : []),
+    ...(open ? [{ kind: 'diag', diag: open }] : []),
+    ...due.map((m) => ({ kind: 'maint', maint: m })),
+  ]
+  const level = hold || (open && sailOf(open) === 'stop') ? 'stop' : reasons.length ? 'warn' : 'ok'
+  return { level, reasons, diag: open ?? hold, hold, sched, next: sched[0] }
 }
 
 export const LIGHT_COLOR = { ok: '#1FA85A', warn: '#F2A900', stop: '#FF0000' }
