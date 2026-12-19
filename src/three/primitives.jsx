@@ -4,7 +4,8 @@ import { CatmullRomCurve3, Quaternion, Vector3 } from 'three'
 const UP = new Vector3(0, 1, 0)
 
 // 두 점을 잇는 원기둥 (축, 파이프 등). children 으로 material 을 넘깁니다.
-export function Rod({ from, to, radius, children, ...props }) {
+// geometry 를 주면 원기둥 대신 그 모양(로컬 Y축 = from→to 방향)을 씁니다.
+export function Rod({ from, to, radius, geometry, children, ...props }) {
   const { position, quaternion, length } = useMemo(() => {
     const a = new Vector3(...from)
     const b = new Vector3(...to)
@@ -16,8 +17,8 @@ export function Rod({ from, to, radius, children, ...props }) {
     }
   }, [from, to])
   return (
-    <mesh position={position} quaternion={quaternion} {...props}>
-      <cylinderGeometry args={[radius, radius, length, 16]} />
+    <mesh position={position} quaternion={quaternion} geometry={geometry} {...props}>
+      {!geometry && <cylinderGeometry args={[radius, radius, length, 16]} />}
       {children}
     </mesh>
   )
