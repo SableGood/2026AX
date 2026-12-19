@@ -10,7 +10,10 @@ import { LIGHT_COLOR, SAIL_LEVEL, vesselStatus } from '../lib/status'
 import { sailOf } from '../lib/gemini'
 import { bookSlot, getRequest, sendRepairRequest, stageOf, subscribeRequests } from '../lib/requests'
 import { SAMPLES } from '../lib/samples'
-import { LIVE_SHOP, SHOPS, PARTNER, slotLabel } from '../lib/shops'
+import { LIVE_KM, LIVE_SHOP, PORTS, SHOPS, PARTNER, recommendSlot, slotLabel } from '../lib/shops'
+import CostCard from '../components/CostCard'
+import ShopFinder from '../components/ShopFinder'
+import { useSpeak } from '../hooks/useSpeak'
 import { addHistory, loadHistory } from '../lib/history'
 import { makeThumb } from '../lib/image'
 import { supabase } from '../lib/supabase'
@@ -108,6 +111,9 @@ export default function OwnerView({ vessel }) {
   const crew = ok && lang !== 'ko' && r.crew_lang === lang ? r.crew : null
   const part = ok ? partById(r.part_id) : null
   const pName = (p) => partLabel(p, lang)
+  const tts = useSpeak(langByCode(lang).speech)
+  // 화면이 바뀌면 읽기 중단
+  useEffect(() => tts.stop(), [screen]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 신호등: 점검 주기 + 마지막 진단(수리 완료 · 해결됨 전까지)
   const st = vesselStatus(code, last ? { ...last, req } : null)
@@ -282,6 +288,14 @@ export default function OwnerView({ vessel }) {
     const s = slotLabel(iso, lang)
     return `${s.day} ${s.time}`
   }
+
+  // AI 음성 출력: 진단 요약 + 응급조치 (선택 언어)
+  const speakLines = ok ? [pName(part), crew?.summary || r.summary, t.first3, ...steps.map((x, i) => `${i + 1}. ${x}`)] : []
+  const speakBtn = tts.supported && ok && (
+    <button className={'v-speak' + (tts.speaking ? ' on' : '')} onClick={() => tts.toggle(speakLines)} aria-pressed={tts.speaking}>
+      {tts.speaking ? '⏹ ' + t.listenStop : '🔊 ' + t.listen}
+    </button>
+  )
 
   // 화면 데이터가 없으면 (예: 진단 결과 없음) 홈으로
   const screenOk =
@@ -484,7 +498,10 @@ export default function OwnerView({ vessel }) {
               <b>{pos === 'busy' ? t.posBusy : pos ? `${pos.lat}, ${pos.lng}` : '📍'}</b>
             </button>
           </div>
-          <h2 className="o-h">{t.doNow}</h2>
+          <div className="v-h3row">
+            <h2 className="o-h">{t.doNow}</h2>
+            {speakBtn}
+          </div>
           <ol className="o-steps dark">
             {steps.map((s, i) => (
               <li key={i}>
@@ -557,7 +574,10 @@ export default function OwnerView({ vessel }) {
               {typeof r.confidence === 'number' && <em>{t.conf(r.confidence)}</em>}
             </div>
             {r.offline && <p className="o-err">📵 오프라인 임시 진단 (AI 아님)</p>}
-            <h3>{t.first3}</h3>
+            <div className="v-h3row">
+              <h3>{t.first3}</h3>
+              {speakBtn}
+            </div>
             <ol className="v-steps">
               {steps.map((x, i) => {
                 const [main, ...rest] = String(x).split(' · ')
@@ -577,6 +597,8 @@ export default function OwnerView({ vessel }) {
             {r.safety?.rules?.length > 0 && <p className="o-note">🛡 안전 규칙 · {r.safety.rules.map((x) => x.label ?? x.id).join(' · ')}</p>}
           </div>
 
+          <CostCard partId={r.part_id} sail={sail} t={t} />
+
           <div className="v-panel">
             <div className="v-panel-h">
               <h2>
@@ -595,7 +617,7 @@ export default function OwnerView({ vessel }) {
               <dd>{t.hoFileList(Boolean(d.photo))}</dd>
               <dt>{t.hoShop}</dt>
               <dd>
-                {LIVE_SHOP.name} ({LIVE_SHOP.km}km · {t.shopOpen})
+                {LIVE_SHOP.name} ({LIVE_KM(PORTS[vessel.port])}km · {t.shopOpen})
               </dd>
             </dl>
           </div>
@@ -663,21 +685,7 @@ export default function OwnerView({ vessel }) {
               <li>✓ {t.sendShip}</li>
             </ul>
           </div>
-          <h2 className="o-h2">{t.shop}</h2>
-          <div className="o-shops">
-            {SHOPS.map((s) => (
-              <button key={s.id} className={s.live ? 'on' : ''} disabled={!s.live}>
-                <span className="dot" />
-                <span className="name">
-                  <b>{s.name}</b>
-                  <small>
-                    {s.km}km · {s.note}
-                  </small>
-                </span>
-                <em>{s.regular ? t.regular : t.sample}</em>
-              </button>
-            ))}
-          </div>
+          <ShopFinder port={vessel.port} t={t} />
         </section>
         <div className="o-cta-bar">
           <label className="o-agree">
@@ -693,7 +701,11 @@ export default function OwnerView({ vessel }) {
     )
   } else if (screen === 'booking' && req) {
     const q = req.quote
-    const picked = slot ?? q?.slots?.[0]
+    const urgent = (req.sail ?? sail) === 'stop'
+    const rec = q?.slots?.length ? recommendSlot(q.slots) : null
+    const recSlot = urgent ? q?.slots?.[0] : rec?.slot
+    const recWhy = urgent ? ['urgent'] : rec ? [...new Set([...rec.scored.filter((x) => x.load > rec.load).flatMap((x) => x.why), 'calm'])].filter((w) => w !== 'today') : []
+    const picked = slot ?? recSlot
     body = (
       <>
         {header(SHOPS[0].name, ok ? `${pName(part)} · ${t.flow[Math.max(stage, 0)]}` : null, 'result')}
@@ -738,14 +750,28 @@ export default function OwnerView({ vessel }) {
               <div className="o-slots">
                 {q.slots.map((s) => {
                   const l = slotLabel(s, lang)
+                  const lv = rec?.scored.find((x) => x.s === s)?.load ?? 0
                   return (
-                    <button key={s} className={s === picked ? 'on' : ''} onClick={() => setSlot(s)}>
+                    <button key={s} className={(s === picked ? 'on' : '') + (s === recSlot ? ' best' : '')} onClick={() => setSlot(s)}>
+                      {s === recSlot && <i className="rec-tag">★ {t.recTitle}</i>}
                       <small>{l.day}</small>
                       <b>{l.time}</b>
+                      <em className={'load l' + lv}>{t.loadLv[lv]}</em>
                     </button>
                   )
                 })}
               </div>
+              {recSlot && (
+                <div className="o-rec">
+                  <b>
+                    ★ {t.recTitle} · {slotText(recSlot)}
+                  </b>
+                  {recWhy.map((w) => (
+                    <small key={w}>· {t.recWhy[w]}</small>
+                  ))}
+                  <em>{t.recNote}</em>
+                </div>
+              )}
             </>
           )}
           {req.booking?.slot && (
