@@ -11,6 +11,7 @@ import {
   LatheGeometry,
   Matrix4,
   Quaternion,
+  SphereGeometry,
   TorusGeometry,
   TubeGeometry,
   Vector2,
@@ -323,4 +324,69 @@ export const SHAPES = {
   part_gearbox: gearbox(),
   part_stern_gland: sternGland(),
   part_bilge_pump: bilgePump(),
+}
+
+// 메쉬 회전 (PlaceholderEngine 배치와 동일). 로컬 Y축을 눕혀 놓은 부품
+export const PART_ROT = {
+  part_water_pump: [0, 0, PI / 2],
+  part_heat_exchanger: [0, 0, PI / 2],
+  part_starter_motor: [0, 0, PI / 2],
+  part_turbocharger: [PI / 2, 0, 0],
+  part_fuel_injector: [-0.25, 0, 0],
+}
+
+// ── AI 생성 형태 (Gemini 프리미티브 JSON → 지오메트리) ──
+const D = PI / 180
+function primGeom({ type, size: [a, b, c] }) {
+  const m = 0.001 // mm → m
+  if (type === 'cylinder') return cyl((a / 2) * m, (a / 2) * m, (b || a) * m, 20)
+  if (type === 'cone') return cyl(((c || a * 0.6) / 2) * m, (a / 2) * m, (b || a) * m, 20)
+  if (type === 'box') return box(a * m, (b || a) * m, (c || a) * m)
+  if (type === 'torus') return ring((a / 2) * m, Math.max(0.3, (b || a * 0.15) / 2) * m, 24)
+  if (type === 'sphere') return new SphereGeometry((a / 2) * m, 16, 12)
+  if (type === 'hex') return cyl((a / 2) * m, (a / 2) * m, (b || a * 0.5) * m, 6)
+  return null
+}
+
+export function buildFromPrims(prims) {
+  const list = prims
+    .map((p) => {
+      const g = primGeom(p)
+      return g && put(g, { p: p.pos.map((v) => v * 0.001), r: p.rot.map((v) => v * D), s: p.shade })
+    })
+    .filter(Boolean)
+  return merge(list)
+}
+
+// 기본 부품이 차지하던 공간(설치 자세 기준 바운딩 박스)
+const refBoxes = {}
+export function refBox(id) {
+  if (!refBoxes[id]) {
+    const g = SHAPES[id].clone()
+    if (PART_ROT[id]) g.applyMatrix4(new Matrix4().makeRotationFromEuler(new Euler(...PART_ROT[id])))
+    g.computeBoundingBox()
+    refBoxes[id] = g.boundingBox
+  }
+  return refBoxes[id]
+}
+export const refSize = (id) => refBox(id).getSize(new Vector3()).toArray()
+
+// AI 형태를 기본 부품 자리에 맞춤: 가장 긴 변을 맞추되 각 축 1.35배 이내, 중심 일치
+// → 메쉬는 회전 없이(스턴 그랜드는 축 방향 그대로) 같은 position 에 놓으면 됨
+export function fitToPart(geom, id) {
+  const ref = refBox(id)
+  const rs = ref.getSize(new Vector3())
+  geom.computeBoundingBox()
+  const cs = geom.boundingBox.getSize(new Vector3())
+  const k = Math.min(Math.max(rs.x, rs.y, rs.z) / Math.max(cs.x, cs.y, cs.z, 1e-6), ...['x', 'y', 'z'].map((a) => (1.35 * rs[a]) / Math.max(cs[a], 1e-6)))
+  geom.scale(k, k, k)
+  geom.computeBoundingBox()
+  const off = ref.getCenter(new Vector3()).sub(geom.boundingBox.getCenter(new Vector3()))
+  geom.translate(off.x, off.y, off.z)
+  geom.computeBoundingSphere()
+  return geom
+}
+
+export function shapeFromPrims(prims, id) {
+  return fitToPart(buildFromPrims(prims), id)
 }

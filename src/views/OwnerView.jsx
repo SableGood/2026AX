@@ -574,7 +574,7 @@ export default function OwnerView({ vessel, vesselData }) {
           <div className="v-duo">
             <div className="v-box">
               <div className="v-3d">
-                <Viewer selectedId={selectedId} view={view} setView={setView} onPick={(id) => setSelectedId(id)} light compact hint={false} />
+                <Viewer vessel={code} selectedId={selectedId} view={view} setView={setView} onPick={(id) => setSelectedId(id)} light compact hint={false} />
                 <button className="v-zoom" onClick={() => setShow3d('big')} aria-label={t.enlarge}>
                   ⤢
                 </button>
@@ -685,6 +685,7 @@ export default function OwnerView({ vessel, vesselData }) {
         {show3d === 'big' && (
           <div className="v-big3d">
             <Viewer
+              vessel={code}
               selectedId={selectedId}
               view={view}
               setView={setView}
