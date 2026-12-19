@@ -876,3 +876,75 @@ body:has(.vt) { background: #DDEFF2; }
 .v-mic-ic { width: 60px; height: 60px; }
 .v-mic-ic svg { width: 38px; height: 38px; }
 .v-mic > svg:last-child { width: 24px; height: 24px; }
+
+/* 12/19 2차 멘토링 · 배 상태 캐릭터 크게 (누끼 이미지) */
+.v-box.mood { justify-content: space-between; background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--lc) 16%, #fff) 0 46%, #fff 72%); }
+.v-box.mood img { flex: 1 1 0; min-height: 0; width: 112%; max-width: none; margin: -6px -6% 0; aspect-ratio: auto; object-fit: contain; filter: drop-shadow(0 6px 6px rgba(11, 37, 48, 0.12)); }
+.v-box.mood > .v-chip { align-self: flex-start; }
+
+/* AI 음성 출력 */
+.v-h3row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v-h3row h3, .v-h3row h2 { margin: 0; }
+.vt .v-speak { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--teal-d); background: #fff; color: var(--teal-d); font-size: 15px; font-weight: 900; }
+.vt .v-speak.on { background: var(--teal-d); color: #fff; }
+.vt .o-result.sos .v-speak { border-color: #D00000; color: #D00000; }
+.vt .o-result.sos .v-speak.on { background: #D00000; color: #fff; }
+
+/* 예상 비용 카드 */
+.v-panel-h i.teal { background: var(--teal); }
+.v-sample { font-size: 12px; font-weight: 800; color: var(--ink2); background: #EEF4F6; border-radius: 999px; padding: 4px 10px; }
+.v-cost-duo { display: grid; grid-template-columns: 1fr 1.25fr; gap: 8px; }
+.v-cost-duo > div { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; }
+.v-cost-duo .now { background: var(--teal-l); border: 1.5px solid #BFE7EE; }
+.v-cost-duo .left { background: #FFF1F1; border: 1.5px solid #FFC9C9; }
+.v-cost-duo small { font-size: 13px; font-weight: 800; color: var(--ink2); }
+.v-cost-duo b { font-size: 19px; font-weight: 900; line-height: 1.25; word-break: keep-all; }
+.v-cost-duo .now b { color: var(--teal-d); }
+.v-cost-duo .left b { color: #D00000; font-size: 22px; }
+.v-cost-duo em { font-style: normal; font-size: 12px; font-weight: 700; color: #9A3B3B; word-break: keep-all; }
+.v-save { margin: 0; padding: 10px 12px; border-radius: 12px; background: #FFF7D6; color: #7A5A00; font-size: 16px; font-weight: 900; }
+.v-snow small { font-size: 14px; font-weight: 900; color: #B45309; }
+.v-snow ol { list-style: none; margin: 6px 0 0; padding: 0; display: flex; align-items: stretch; gap: 4px; }
+.v-snow li { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 6px 4px; border-radius: 10px; font-size: 12px; font-weight: 800; line-height: 1.25; word-break: keep-all; color: #fff; background: color-mix(in srgb, #FF0000 calc(25% + var(--i) * 25%), #F59E0B); transform: scale(calc(0.9 + var(--i) * 0.05)); }
+.v-support { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1.5px dashed #BFD9DF; }
+.v-support small { font-size: 13px; font-weight: 800; color: var(--ink2); }
+.v-support div { display: flex; flex-direction: column; }
+.v-support b { font-size: 15px; font-weight: 900; }
+.v-support span { font-size: 12px; font-weight: 700; color: var(--ink2); }
+.v-support em { align-self: flex-end; font-style: normal; font-size: 14px; font-weight: 900; color: var(--teal-d); }
+
+/* 거점 정비소 탐색 */
+.o-finder { display: flex; flex-direction: column; gap: 8px; }
+.o-finder-h { display: flex; align-items: baseline; justify-content: space-between; }
+.o-finder-h small { font-size: 13px; font-weight: 800; color: var(--ink2); }
+.o-map { width: 100%; height: auto; border-radius: 16px; background: #D9F1F6; border: 1px solid #BFE3EA; }
+.o-map .land { fill: #F7FBF4; stroke: #9CCFB0; stroke-width: 1.5; }
+.o-map .range { fill: rgba(67, 198, 219, 0.18); stroke: var(--teal); stroke-dasharray: 3 3; }
+.o-map .pin circle { fill: #fff; stroke: var(--teal-d); stroke-width: 2; }
+.o-map .pin.l2 circle { stroke: #E0A526; }
+.o-map .pin.live circle { fill: var(--teal-d); }
+.o-map .pin text { font-size: 9px; font-weight: 900; text-anchor: middle; fill: var(--ink); }
+.o-map .pin.live text { fill: #fff; }
+.o-map .me { font-size: 14px; text-anchor: middle; }
+.vt .o-locate { align-self: flex-start; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--teal-d); background: #fff; color: var(--teal-d); font-size: 15px; font-weight: 900; }
+.o-shops .num { width: 26px; height: 26px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; background: #EEF4F6; color: var(--ink2); }
+.o-shops button.on .num { background: var(--teal-d); color: #fff; }
+.o-shops .name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.o-shops .tags { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.o-shops .tags em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--ink2); }
+em.load { font-style: normal; font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; }
+em.load.l0 { background: #DDF5E6; color: #1F7A45; }
+em.load.l1 { background: #EEF4F6; color: var(--ink2); }
+em.load.l2 { background: #FFF1C7; color: #8A6100; }
+
+/* 예약 분산 추천 */
+.o-slots { grid-template-columns: repeat(2, 1fr); row-gap: 14px; padding-top: 6px; }
+.o-slots button { position: relative; }
+.o-slots button.best { border-color: #E0A526; }
+.o-slots .rec-tag { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 11px; font-weight: 900; padding: 1px 8px; border-radius: 999px; background: #E0A526; color: #fff; }
+.o-slots button em.load { margin-top: 2px; }
+.o-rec { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: #FFF7D6; border: 1.5px solid #F3DE8A; }
+.o-rec b { font-size: 16px; font-weight: 900; color: #7A5A00; }
+.o-rec small { font-size: 14px; font-weight: 700; color: var(--ink); }
+.o-rec em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--ink2); margin-top: 2px; }
+.o-map .peak { fill: #DDEFD8; }

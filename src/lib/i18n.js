@@ -544,6 +544,94 @@ const ID = {
   toShop: 'Minta harga',
 }
 
+// 12/19 2차 멘토링: 예상 비용 · 음성 출력 · 정비소 탐색 · 예약 분산
+const EXTRA = {
+  ko: {
+    listen: '읽어주기',
+    listenStop: '그만 읽기',
+    costTitle: '예상 비용',
+    costSample: '예시 · 추정치',
+    fixNow: '지금 고치면',
+    ifLeft: '방치하면 최대',
+    leftBreak: (tow, days) => `2차 손상 수리${tow ? ' + 견인' : ''} + 조업 손실 ${days}일`,
+    snowball: '잔고장도 방치하면 커져요',
+    saveUp: (w) => `지금 고치면 최대 ${w} 절약`,
+    support: '받을 수 있는 지원 (예시)',
+    supportHelp: '신청 도와드림',
+    nearShops: '가까운 거점 정비소',
+    fromPort: (p) => `${p} 기준`,
+    fromMe: '내 위치 기준',
+    useMyPos: '📍 내 위치로 찾기',
+    loadLv: ['여유', '보통', '혼잡'],
+    recTitle: '추천 시간',
+    recWhy: {
+      wind: '내일 풍랑 예보 · 출항 못한 배 정비 몰림',
+      morning: '이른 아침 · 입항 직후 몰림',
+      calm: '예약 여유 · 조업 일정 지장 적음',
+      urgent: '운항 불가 · 가장 빠른 시간',
+    },
+    recNote: '기상 · 조업 일정 · 정비소 예약 현황 기준 (데모 데이터)',
+  },
+  en: {
+    listen: 'Read aloud',
+    listenStop: 'Stop',
+    costTitle: 'Estimated cost',
+    costSample: 'Sample · estimate',
+    fixNow: 'Fix now',
+    ifLeft: 'If left, up to',
+    leftBreak: (tow, days) => `Secondary damage${tow ? ' + towing' : ''} + ${days} days lost fishing`,
+    snowball: 'Small faults snowball if ignored',
+    saveUp: (w) => `Fix now, save up to ${w}`,
+    support: 'Possible support (sample)',
+    supportHelp: 'We help you apply',
+    nearShops: 'Nearby repair shops',
+    fromPort: (p) => `From ${p}`,
+    fromMe: 'From my location',
+    useMyPos: '📍 Use my location',
+    loadLv: ['Free', 'Normal', 'Busy'],
+    recTitle: 'Suggested',
+    recWhy: {
+      wind: 'Storm forecast tomorrow · shops crowded',
+      morning: 'Early morning · busy after port arrival',
+      calm: 'Free slot · no clash with fishing',
+      urgent: 'Cannot sail · earliest time',
+    },
+    recNote: 'Based on weather · fishing schedule · shop bookings (demo data)',
+  },
+  vi: {
+    listen: 'Đọc to',
+    listenStop: 'Dừng',
+    costTitle: 'Chi phí dự kiến',
+    costSample: 'Ví dụ · ước tính',
+    fixNow: 'Sửa ngay',
+    ifLeft: 'Nếu để lâu, tối đa',
+    snowball: 'Hỏng nhỏ để lâu sẽ thành hỏng lớn',
+    saveUp: (w) => `Sửa ngay, tiết kiệm đến ${w}`,
+    nearShops: 'Xưởng sửa gần đây',
+    useMyPos: '📍 Vị trí của tôi',
+    loadLv: ['Trống', 'Bình thường', 'Đông'],
+    recTitle: 'Đề xuất',
+  },
+  id: {
+    listen: 'Bacakan',
+    listenStop: 'Berhenti',
+    costTitle: 'Perkiraan biaya',
+    costSample: 'Contoh · perkiraan',
+    fixNow: 'Perbaiki sekarang',
+    ifLeft: 'Jika dibiarkan, hingga',
+    snowball: 'Kerusakan kecil bisa membesar',
+    saveUp: (w) => `Perbaiki sekarang, hemat hingga ${w}`,
+    nearShops: 'Bengkel terdekat',
+    useMyPos: '📍 Lokasi saya',
+    loadLv: ['Sepi', 'Biasa', 'Ramai'],
+    recTitle: 'Disarankan',
+  },
+}
+Object.assign(KO, EXTRA.ko)
+Object.assign(EN, EXTRA.en)
+Object.assign(VI, EXTRA.vi)
+Object.assign(ID, EXTRA.id)
+
 const DICT = { ko: KO, en: EN, vi: VI, id: ID }
 // 번역 없는 항목은 한국어로 표시
 export const dict = (code) => (code === 'ko' || !DICT[code] ? KO : { ...KO, ...DICT[code] })
