@@ -1,4 +1,4 @@
-import { costOf, LOST_DAYS, wonShort } from '../lib/costs'
+import { costOf, wonShort } from '../lib/costs'
 
 // 지금 고치면 ₩ / 방치하면 최대 ₩ · 잔고장 스노우볼 · 지원금 안내 (예시 데이터)
 export default function CostCard({ partId, sail, t }) {
@@ -20,7 +20,7 @@ export default function CostCard({ partId, sail, t }) {
         <div className="left">
           <small>{t.ifLeft}</small>
           <b>{wonShort(c.worst)}</b>
-          <em>{t.leftBreak(c.tow > 0, LOST_DAYS)}</em>
+          <em>{t.leftBreak(c.tow > 0)}</em>
         </div>
       </div>
       <p className="v-save">💰 {t.saveUp(wonShort(c.save))}</p>
@@ -40,10 +40,9 @@ export default function CostCard({ partId, sail, t }) {
           {c.support.map((s) => (
             <div key={s.name}>
               <b>🏛 {s.name}</b>
-              <span>{s.who}</span>
+              <em>{t.supportHelp} ›</em>
             </div>
           ))}
-          <em>{t.supportHelp} ›</em>
         </div>
       )}
     </div>

@@ -36,10 +36,22 @@ export function useSpeak(speechLang) {
     })
   }
 
+  // iOS Safari 등: 사용자 터치 안에서 한 번 말해야 이후 자동 읽기 허용 → 첫 터치 때 빈 음성으로 잠금 해제
+  function unlockOnTouch() {
+    if (!supported) return () => {}
+    const once = () => {
+      const u = new SpeechSynthesisUtterance(' ')
+      u.volume = 0
+      window.speechSynthesis.speak(u)
+    }
+    window.addEventListener('pointerdown', once, { once: true, capture: true })
+    return () => window.removeEventListener('pointerdown', once, { capture: true })
+  }
+
   function stop() {
     if (supported) window.speechSynthesis.cancel()
     setSpeaking(false)
   }
 
-  return { supported, speaking, speak, stop, toggle: (lines) => (speaking ? stop() : speak(lines)) }
+  return { supported, speaking, speak, stop, unlockOnTouch, toggle: (lines) => (speaking ? stop() : speak(lines)) }
 }
