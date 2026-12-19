@@ -9,13 +9,19 @@ export const GLB_URL = null
 
 // 3D 화면 + 선택 부품 태그 + 기관실/선박 전체 전환
 // labels · partName: 선주 화면 다국어 (없으면 한국어)
+// 배경: 캔버스는 투명, 뒤에 은은한 세로 그라데이션 (단색보다 깊이감 · 3D 부품이 잘 보임)
+const BG = {
+  compact: 'linear-gradient(180deg, #f6fbfc 0%, #e2f0f3 100%)',
+  light: 'radial-gradient(120% 90% at 50% 30%, #f7fafc 0%, #e4ecf3 60%, #d3dfea 100%)',
+  dark: 'radial-gradient(120% 90% at 50% 30%, #1a2a3b 0%, #0f1a27 60%, #0a121b 100%)',
+}
+
 export default function Viewer({ selectedId, bilgeSlot = 'bottom_right', view, setView, onPick, sev, light, hint = true, labels, partName, compact }) {
   // compact: 작은 카드용 (태그 · 기관실/선박 전환 숨김)
   const selected = partById(selectedId)
   return (
-    <main className={'viewer' + (compact ? ' compact' : '')}>
-      <Canvas camera={{ position: [1, 1.5, 4], fov: 45 }} dpr={[1, 2]}>
-        <color attach="background" args={[compact ? '#eef6f8' : light ? '#d3dde8' : '#0d1520']} />
+    <main className={'viewer' + (compact ? ' compact' : '')} style={{ background: BG[compact ? 'compact' : light ? 'light' : 'dark'] }}>
+      <Canvas camera={{ position: [1, 1.5, 4], fov: 45 }} dpr={[1, 2]} gl={{ alpha: true }}>
         <hemisphereLight args={['#ffffff', '#3a4654', light ? 0.8 : 0.9]} />
         <directionalLight position={[5, 8, 5]} intensity={light ? 1.6 : 1.3} />
         <EngineScene glbUrl={GLB_URL} selectedId={selectedId} bilgeSlot={bilgeSlot} view={view} onPick={onPick} light={light} />
