@@ -100,6 +100,75 @@ const KO = {
   dday: (n) => (n === 0 ? 'D-day' : n > 0 ? `D-${n}` : `${-n}일 지남`),
   every: (d) => (d % 30 === 0 ? `${d / 30}개월마다` : `${d}일마다`),
   theme: { light: '☀️ 밝게', dark: '🌙 어둡게' },
+  // 12/19 확정 플로우
+  mood: {
+    ok: { label: '괜찮아요', sub: '운항 지장 없음' },
+    warn: { label: '조금 아파요', sub: '점검 필요' },
+    stop: { label: '많이 아파요', sub: '멈춰야 해요' },
+  },
+  conf: (c) => (c >= 0.8 ? 'AI 추정 · 가능성 높음' : c >= 0.6 ? 'AI 추정 · 가능성 보통' : 'AI 추정 · 확실하지 않음'),
+  notFinal: 'AI 추정 · 확정 진단 아님',
+  howNow: '해 보니 어때요?',
+  solved: '해결됨',
+  toShop: '정비소 견적',
+  adTag: '광고',
+  adNote: 'AI 판단과 별개',
+  safety: '안전 먼저',
+  safetySub: '운항 불가 · 구조 요청 우선',
+  radio: '무전기',
+  myPos: '내 위치 보내기',
+  posBusy: '위치 찾는 중…',
+  doNow: '지금 바로',
+  noRepair: '수리 시도 금지 · 구조 요청 우선',
+  afterSafe: '안전 확보 후 · 정비소 연결',
+  seeWhere: '부품 위치 보기',
+  sendTitle: '정비소에 보내기',
+  sendWhat: '보낼 내용',
+  sendSymptom: '증상 · 원문',
+  sendPhoto: '사진 1장',
+  sendAi: (p) => `AI 추정 · ${p}`,
+  sendShip: '선박 · 엔진 · 정비 이력',
+  shop: '정비소',
+  regular: '단골',
+  sample: '예시',
+  agree: '위 내용 정비소 전달 동의',
+  agreeSend: '동의하고 견적 요청',
+  flow: ['보냄', '접수', '견적', '예약', '완료'],
+  waitQuote: '정비소 확인 중 · 견적 오면 알려드려요',
+  shopNote: '정비사 의견',
+  total: '예상 합계',
+  mayChange: '현장 확인 후 변동 가능',
+  slots: '가능 시간',
+  book: (s) => `${s} 예약 확정`,
+  booked: (s) => `예약 확정 · ${s}`,
+  bookHint: '1시간 전 알림 · 못 가면 미리 취소',
+  repairDone: '수리 끝 · 운항 가능',
+  confirmed: '정비사 확정',
+  aiMatch: 'AI 추정과 일치',
+  aiDiff: 'AI 추정과 다름',
+  replaced: '교체',
+  nextAlert: '다음 교체',
+  paid: '결제',
+  history: '정비 이력',
+  historyNote: '이력 → 다음 점검 알림 · AI 판단에 반영',
+  gotIt: '확인했어요',
+  byShop: '정비소',
+  bySelf: '자가',
+  precheck: '출항 전 자가점검',
+  precheckTap: (n, all) => `눌러서 확인 · ${n} / ${all}`,
+  precheckItems: [
+    ['연료', '눈금 확인'],
+    ['엔진오일', '게이지'],
+    ['냉각수', '보조탱크'],
+    ['바닥 물 고임', '빌지'],
+    ['벨트 처짐', '손으로 눌러보기'],
+    ['배터리', '시동 소리'],
+    ['구명조끼 · 소화기', '개수'],
+  ],
+  precheckBad: '이상 있어요',
+  precheckSave: '점검 끝 · 저장',
+  instead: '말 대신 누르기',
+  basis: '엔진 매뉴얼 · 운항시간 · 정비 이력 기준',
 }
 
 const EN = {
@@ -174,6 +243,29 @@ const EN = {
   dday: (n) => (n === 0 ? 'Today' : n > 0 ? `D-${n}` : `${-n}d late`),
   every: (d) => (d % 30 === 0 ? `every ${d / 30} mo` : `every ${d} d`),
   theme: { light: '☀️ Light', dark: '🌙 Dark' },
+  mood: {
+    ok: { label: "I'm fine", sub: 'OK to sail' },
+    warn: { label: 'A bit sick', sub: 'Check needed' },
+    stop: { label: 'Very sick', sub: 'Must stop' },
+  },
+  conf: (c) => (c >= 0.8 ? 'AI guess · likely' : c >= 0.6 ? 'AI guess · possible' : 'AI guess · not sure'),
+  howNow: 'Did it help?',
+  solved: 'Solved',
+  toShop: 'Get quote',
+  adTag: 'Ad',
+  adNote: 'Not part of AI result',
+  safety: 'Safety first',
+  safetySub: 'Do not sail · call for rescue',
+  doNow: 'Do now',
+  noRepair: 'Do not try to repair · ask for rescue',
+  afterSafe: 'When safe · contact shop',
+  agree: 'I agree to send this to the shop',
+  agreeSend: 'Agree & request quote',
+  gotIt: 'OK',
+  precheck: 'Pre-departure check',
+  precheckBad: 'Problem found',
+  precheckSave: 'Done · save',
+  instead: 'Tap instead',
 }
 
 const VI = {
@@ -248,6 +340,14 @@ const VI = {
   dday: (n) => (n === 0 ? 'Hôm nay' : n > 0 ? `D-${n}` : `Trễ ${-n}`),
   every: (d) => (d % 30 === 0 ? `${d / 30} tháng/lần` : `${d} ngày/lần`),
   theme: { light: '☀️ Sáng', dark: '🌙 Tối' },
+  mood: {
+    ok: { label: 'Khỏe', sub: 'Chạy được' },
+    warn: { label: 'Hơi ốm', sub: 'Cần kiểm tra' },
+    stop: { label: 'Ốm nặng', sub: 'Phải dừng' },
+  },
+  safety: 'An toàn trước',
+  solved: 'Đã xong',
+  toShop: 'Báo giá',
 }
 
 const ID = {
@@ -322,10 +422,19 @@ const ID = {
   dday: (n) => (n === 0 ? 'Hari ini' : n > 0 ? `D-${n}` : `Telat ${-n}`),
   every: (d) => (d % 30 === 0 ? `tiap ${d / 30} bln` : `tiap ${d} hari`),
   theme: { light: '☀️ Terang', dark: '🌙 Gelap' },
+  mood: {
+    ok: { label: 'Sehat', sub: 'Boleh berlayar' },
+    warn: { label: 'Agak sakit', sub: 'Perlu dicek' },
+    stop: { label: 'Sakit parah', sub: 'Harus berhenti' },
+  },
+  safety: 'Utamakan keselamatan',
+  solved: 'Beres',
+  toShop: 'Minta harga',
 }
 
 const DICT = { ko: KO, en: EN, vi: VI, id: ID }
-export const dict = (code) => DICT[code] ?? KO
+// 번역 없는 항목은 한국어로 표시
+export const dict = (code) => (code === 'ko' || !DICT[code] ? KO : { ...KO, ...DICT[code] })
 export const KO_DICT = KO
 
 // 증상 선택 목록 이름 (samples.js 순서와 같음)

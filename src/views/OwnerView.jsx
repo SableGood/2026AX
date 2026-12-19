@@ -3,11 +3,14 @@ import Viewer from '../components/Viewer'
 import MaintCard from '../components/MaintCard'
 import { MOCK_MODE, useDiagnosis } from '../hooks/useDiagnosis'
 import { partById, SEVERITY } from '../lib/parts'
-import { dict, LANGS, langByCode, loadLang, partLabel, saveLang } from '../lib/i18n'
-import { lastInspection } from '../lib/maintenance'
+import { dict, LANGS, langByCode, loadLang, partLabel, saveLang, SAMPLE_LABELS } from '../lib/i18n'
+import { lastInspection, markDone, MAINT_ITEMS } from '../lib/maintenance'
 import { LIGHT_COLOR, SAIL_LEVEL, vesselStatus } from '../lib/status'
 import { sailOf } from '../lib/gemini'
-import { sendRepairRequest, subscribeRequests, STATUS } from '../lib/requests'
+import { bookSlot, getRequest, sendRepairRequest, stageOf, subscribeRequests } from '../lib/requests'
+import { SAMPLES } from '../lib/samples'
+import { SHOPS, PARTNER, slotLabel } from '../lib/shops'
+import { addHistory, loadHistory } from '../lib/history'
 import { makeThumb } from '../lib/image'
 import { supabase } from '../lib/supabase'
 import { useOnline } from '../hooks/useOnline'
@@ -24,13 +27,31 @@ function Bi({ main, ko, as: Tag = 'p', className = '' }) {
 }
 
 const LIGHT_ICON = { ok: '🟢', warn: '🟡', stop: '🔴' }
+const MOOD_IMG = { ok: '/vetali-ok.webp', warn: '/vetali-warn.webp', stop: '/vetali-stop.webp' }
 const dateLabel = (iso) => new Date(iso).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })
+const won = (n) => (Number(n) > 0 ? '₩ ' + Number(n).toLocaleString('ko-KR') : '₩ -')
 
-// 선주 화면 (/v/{선박코드}) · NFC 태그 · 점검원 링크 · 북마크로 바로 진입
-//  홈: 배탈이 + 내 배 상태 신호등(운항 OK / 점검 필요 / 운항 불가) + 🎤 이상해요 · 📷 사진
-//      신호등 누르면 이유 전체 (진단 + 점검·교체 일정, 기존 알림 통합)
-//  결과: 상단 1/3 3D 부품 위치 · 한 줄 설명 · 지금 할 일 3개 · 하단 고정 정비소 견적 요청
-//  헤더: 🌐 언어 (팝업)
+// 배 컨디션 = 배탈이 표정 (신호등 초록 · 노랑 · 빨강)
+function Mood({ level, t, compact }) {
+  const m = t.mood[level]
+  return (
+    <div className={'o-mood ' + level + (compact ? ' compact' : '')} style={{ '--lc': LIGHT_COLOR[level] }}>
+      <img src={MOOD_IMG[level]} alt={'배탈이 · ' + m.label} />
+      <b>{m.label}</b>
+      {!compact && <small>{m.sub}</small>}
+    </div>
+  )
+}
+
+// 선주 화면 (/v/{선박코드}) · NFC 태그 · 점검원 링크 · 북마크로 바로 진입 (로그인 · 가입 없음)
+//  home     배탈이 + 운항 신호등 + 🎤 이상해요 · 📷 사진 (광고 없음)
+//           신호등 탭 → 이유 + 점검·교체 일정 + 출항 전 자가점검
+//  result   3D 부품 위치 + 옆 배탈이 표정(배 컨디션) · 지금 할 일 3개 · 해결됨 / 정비소 견적
+//           운항 불가(stop) → 긴급 화면: 안전 먼저 · 해경 122 · VHF 16 · 위치 (광고 없음)
+//  request  보낼 내용 · 정비소 선택 · 선주 동의 → 전송
+//  booking  진행 단계 · 정비소 견적 · 예약 시간 선택
+//  done     정비사 확정 · AI 추정 비교 · 정비 이력
+//  precheck 출항 전 자가점검
 export default function OwnerView({ vessel }) {
   const code = vessel.code
   const online = useOnline()
@@ -45,15 +66,25 @@ export default function OwnerView({ vessel }) {
   const [last, setLast] = useState(() => loadLast(code))
   const [selectedId, setSelectedId] = useState(last?.result?.part_id ?? 'part_water_pump')
   const [view, setView] = useState('engine')
-  // 보낸 의뢰 { id, status } · 연결 대기 { pending: true }
+  // 보낸 의뢰 { id, status, quote, booking, confirm } · 연결 대기 { pending: true }
   const [req, setReq] = useState(() => (loadPending() ? { pending: true } : (last?.req ?? null)))
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState(null)
   const [retry, setRetry] = useState(0)
-  const [screen, setScreen] = useState('home') // home | result
-  const [sheet, setSheet] = useState(null) // lang | maint | photo
+  const [screen, setScreen] = useState('home')
+  const [sheet, setSheet] = useState(null) // lang | light | photo
   const [typing, setTyping] = useState(false)
   const [tick, setTick] = useState(0) // 점검 완료 기록 → 신호등 다시 계산
+  const [agree, setAgree] = useState(true)
+  const [slot, setSlot] = useState(null)
+  const [checks, setChecks] = useState([])
+  const [pos, setPos] = useState(null) // 긴급 · 내 위치
+  const [show3d, setShow3d] = useState(false) // 긴급 화면에서 부품 위치 보기
+
+  function update(v) {
+    saveLast(v, code)
+    setLast(v)
+  }
 
   const d = useDiagnosis(
     (json, text) => {
@@ -61,9 +92,8 @@ export default function OwnerView({ vessel }) {
       setView('engine')
       setReq(null)
       setSendError(null)
-      const v = { result: json, symptom: text, at: new Date().toISOString(), req: null }
-      saveLast(v, code)
-      setLast(v)
+      setShow3d(false)
+      update({ result: json, symptom: text, at: new Date().toISOString(), req: null })
       setSheet(null)
       setScreen('result')
     },
@@ -79,8 +109,7 @@ export default function OwnerView({ vessel }) {
   const part = ok ? partById(r.part_id) : null
   const pName = (p) => partLabel(p, lang)
 
-  // 신호등: 점검 주기 + 마지막 진단(수리 완료 전까지)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // 신호등: 점검 주기 + 마지막 진단(수리 완료 · 해결됨 전까지)
   const st = vesselStatus(code, last ? { ...last, req } : null)
   const inspected = lastInspection(code)
   void tick
@@ -109,7 +138,7 @@ export default function OwnerView({ vessel }) {
     sendRepairRequest(p)
       .then((row) => {
         savePending(null)
-        if (alive) setReq({ id: row.id, status: row.status })
+        if (alive) setReq(row)
       })
       .catch((e) => {
         if (!alive) return
@@ -122,13 +151,23 @@ export default function OwnerView({ vessel }) {
     }
   }, [online, retry])
 
-  // 보낸 의뢰의 상태 변화(정비소 접수 · 수리 완료) 실시간 수신 → 신호등 갱신
+  // 보낸 의뢰: 최신 상태 불러오기 + 변화(접수 · 견적 · 완료) 실시간 수신 → 화면 · 신호등 갱신
   useEffect(() => {
     if (!req?.id) return
-    return subscribeRequests((p) => {
-      if (p.new?.status) setReq((cur) => ({ ...cur, status: p.new.status }))
+    let alive = true
+    if (online)
+      getRequest(req.id)
+        .then((row) => alive && row && setReq((cur) => ({ ...cur, ...row })))
+        .catch(() => {})
+    const off = subscribeRequests((p) => {
+      if (p.new?.id) setReq((cur) => ({ ...cur, ...p.new }))
     }, `id=eq.${req.id}`)
-  }, [req?.id])
+    return () => {
+      alive = false
+      off()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [req?.id, online])
 
   async function send() {
     setSending(true)
@@ -141,12 +180,29 @@ export default function OwnerView({ vessel }) {
       payload = { vessel: `${vessel.name} (${vessel.code})`, symptom, result: r, thumb }
       if (!navigator.onLine) throw new Error('offline')
       const row = await sendRepairRequest(payload)
-      setReq({ id: row.id, status: row.status })
+      setReq(row)
+      setScreen('booking')
     } catch (e) {
       if (payload && isNetworkError(e)) {
         savePending({ ...payload, at: new Date().toISOString() })
         setReq({ pending: true })
+        setScreen('booking')
       } else setSendError(e.message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function book() {
+    const s = slot ?? req?.quote?.slots?.[0]
+    if (!s) return
+    setSending(true)
+    setSendError(null)
+    try {
+      const row = await bookSlot(req.id, s)
+      setReq((cur) => ({ ...cur, ...row }))
+    } catch (e) {
+      setSendError(e.message)
     } finally {
       setSending(false)
     }
@@ -161,7 +217,50 @@ export default function OwnerView({ vessel }) {
     d.setSymptom('')
     d.setPhoto(null)
     setTyping(false)
+    setSendError(null)
     setScreen('home')
+  }
+
+  // 자가 조치로 해결 → 신호등에서 빠지고 이력에 남김
+  function solved() {
+    update({ ...last, resolved: true })
+    addHistory(code, { kind: 'self', title: `${pName(part)} · 자가 조치`, part_id: r.part_id })
+    goHome()
+  }
+
+  // 정비소 수리 완료 확인 → 이력 + 해당 부품 교체 주기 다시 시작
+  function ackDone() {
+    if (!last?.ack) {
+      const c = req?.confirm
+      const pid = c?.part_id ?? r?.part_id
+      addHistory(code, { kind: 'shop', title: c?.detail || `${pName(partById(pid))} 수리`, part_id: pid })
+      MAINT_ITEMS.filter((m) => m.part_id === pid).forEach((m) => markDone(code, m.id))
+      update({ ...last, req, ack: true })
+      setTick((n) => n + 1)
+    }
+    goHome()
+  }
+
+  function savePrecheck() {
+    addHistory(code, { kind: 'precheck', title: t.precheck })
+    setChecks([])
+    goHome()
+  }
+
+  function findMe() {
+    if (!navigator.geolocation) return
+    setPos('busy')
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const v = { lat: p.coords.latitude.toFixed(4), lng: p.coords.longitude.toFixed(4) }
+        setPos(v)
+        const text = `${vessel.name} 긴급 · 위치 ${v.lat}, ${v.lng} https://maps.google.com/?q=${v.lat},${v.lng}`
+        if (navigator.share) navigator.share({ text }).catch(() => {})
+        else navigator.clipboard?.writeText(text).catch(() => {})
+      },
+      () => setPos(null),
+      { enableHighAccuracy: true, timeout: 10000 },
+    )
   }
 
   // 신호등 이유 (한 줄 + 외 N건) · 누르면 전체 목록
@@ -176,142 +275,497 @@ export default function OwnerView({ vessel }) {
       : ''
   const moreN = st.reasons.length - 1
   const sail = ok ? sailOf(r) : null
+  const level = sail ? SAIL_LEVEL[sail] : st.level
+  const stage = stageOf(req)
+  const steps = ok ? (crew?.emergency_steps?.length ? crew.emergency_steps : r.emergency_steps) : []
+  const slotText = (iso) => {
+    const s = slotLabel(iso, lang)
+    return `${s.day} ${s.time}`
+  }
 
-  const header = (
+  // 화면 데이터가 없으면 (예: 진단 결과 없음) 홈으로
+  const screenOk =
+    screen === 'home' || screen === 'precheck' || screen === 'done' || (screen === 'booking' && Boolean(req)) || (['result', 'request'].includes(screen) && ok)
+  useEffect(() => {
+    if (!screenOk) setScreen('home')
+  }, [screenOk])
+
+  const back = (to = 'home') => (
+    <button className="o-back" onClick={() => (to === 'home' ? goHome() : setScreen(to))} aria-label={t.home}>
+      ←
+    </button>
+  )
+  const header = (title, sub, to) => (
     <header className="o-top">
-      {screen === 'result' ? (
-        <button className="o-back" onClick={goHome} aria-label={t.home}>
-          ←
-        </button>
-      ) : (
-        <img src="/vetali.webp" alt="" className="o-face" />
-      )}
+      {screen === 'home' ? <img src="/vetali.webp" alt="" className="o-face" /> : back(to)}
       <div className="o-ship">
-        <b>{vessel.name}</b>
-        <small>
-          {vessel.ton}t · {vessel.port}
-        </small>
+        <b>{title ?? vessel.name}</b>
+        <small>{sub ?? `${vessel.ton}t · ${vessel.port}`}</small>
       </div>
-      <button className="o-icon lang" onClick={() => setSheet('lang')} aria-label={t.langPick}>
-        🌐<span>{lang.toUpperCase()}</span>
-      </button>
+      {screen === 'home' && (
+        <button className="o-icon lang" onClick={() => setSheet('lang')} aria-label={t.langPick}>
+          🌐<span>{lang.toUpperCase()}</span>
+        </button>
+      )}
     </header>
   )
+
+  // 결과 하단: 의뢰 진행 상태 (누르면 견적 · 예약 화면)
+  const reqBar = req && (
+    <button className="o-sent" onClick={() => setScreen(req.status === 'done' ? 'done' : 'booking')}>
+      <img src="/sarangae.webp" alt="사랑애" />
+      <span>
+        {req.pending
+          ? '📵 ' + t.pending
+          : req.status === 'done'
+            ? '🎉 ' + t.repairDone
+            : req.booking?.slot
+              ? t.booked(slotText(req.booking.slot))
+              : req.quote
+                ? t.flow[2] + ' · ' + won(req.quote.total)
+                : req.status === 'accepted'
+                  ? t.sentAccepted
+                  : t.sentNew}
+        <small>{t.sentThanks}</small>
+      </span>
+      <em>›</em>
+    </button>
+  )
+
+  let body = null
+  if (screen === 'home') {
+    body = (
+      <main className="o-home">
+        <button className={'light-card ' + st.level} style={{ '--lc': LIGHT_COLOR[st.level] }} onClick={() => setSheet('light')}>
+          <img src={MOOD_IMG[st.level]} alt="배탈이" className={'o-mascot' + (d.busy ? ' thinking' : '')} />
+          <div className="light-text">
+            <span className="light-dot">{LIGHT_ICON[st.level]}</span>
+            <b>{t.status[st.level]}</b>
+            <small>{reason}</small>
+            {moreN > 0 && <em className="light-n">{t.more(moreN)} ›</em>}
+          </div>
+        </button>
+
+        {req && !req.pending && stage >= 2 && !last?.ack && (
+          <button className="o-banner" onClick={() => setScreen(stage === 4 ? 'done' : 'booking')}>
+            <img src="/sarangae.webp" alt="사랑애" />
+            <span>
+              <b>{stage === 4 ? '🎉 ' + t.repairDone : stage === 3 ? t.booked(slotText(req.booking.slot)) : t.flow[2] + ' · ' + won(req.quote?.total)}</b>
+              <small>{SHOPS[0].name}</small>
+            </span>
+            <em>›</em>
+          </button>
+        )}
+
+        <div className="o-actions">
+          <button className="o-big mic" onClick={d.toggleMic} disabled={!d.speech.supported || d.busy}>
+            <span className="ico">🎤</span>
+            <span>{t.sayIt}</span>
+          </button>
+          <button className="o-big cam" onClick={() => d.fileRef.current?.click()} disabled={d.photoBusy || d.busy}>
+            <span className="ico">📷</span>
+            <span>{t.camLabel}</span>
+          </button>
+          <input ref={d.fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
+        </div>
+
+        {(typing || !d.speech.supported) && (
+          <div className="o-type">
+            <div className="o-chips">
+              {SAMPLES.map((s, i) => (
+                <button key={i} className={d.picked.includes(i) ? 'on' : ''} onClick={() => d.togglePick(i)}>
+                  {SAMPLE_LABELS[lang]?.[i] ?? s.label}
+                </button>
+              ))}
+            </div>
+            <textarea value={d.symptom} onChange={(e) => d.setSymptom(e.target.value)} rows={2} placeholder={t.placeholder} />
+            <button className="o-cta" onClick={d.run} disabled={!d.canRun}>
+              {d.busy ? t.busy : t.run}
+            </button>
+          </div>
+        )}
+        <div className="o-foot">
+          {inspected && <span>✅ {t.lastInspect(dateLabel(inspected))}</span>}
+          {!typing && d.speech.supported && (
+            <button className="o-link" onClick={() => setTyping(true)}>
+              {t.instead}
+            </button>
+          )}
+        </div>
+        {r?.error && <p className="o-err">⚠️ {r.error}</p>}
+        {(d.speech.error || d.photoError) && <p className="o-err">{d.speech.error || d.photoError}</p>}
+        {MOCK_MODE && <p className="o-mock">샘플 결과 모드</p>}
+      </main>
+    )
+  } else if (screen === 'result' && ok && sail === 'stop' && !show3d) {
+    // 긴급: 안전 먼저 · 구조기관 신고 (광고 없음)
+    body = (
+      <>
+        <div className="o-sos-head">
+          <div className="o-sos-row">
+            <button className="o-back light" onClick={goHome} aria-label={t.home}>
+              ←
+            </button>
+            <span>{vessel.name} · 🚨</span>
+            <img src={MOOD_IMG.stop} alt={'배탈이 · ' + t.mood.stop.label} />
+          </div>
+          <h1>{t.safety}</h1>
+          <p>
+            {pName(part)} · {t.safetySub}
+          </p>
+        </div>
+        <section className="o-result sos">
+          <a className="o-122 big" href="tel:122">
+            📞 {t.call122.replace('📞 ', '')}
+          </a>
+          <div className="o-sos-grid">
+            <div className="o-sos-box">
+              <small>{t.radio}</small>
+              <b>VHF 16</b>
+            </div>
+            <button className="o-sos-box" onClick={findMe}>
+              <small>{t.myPos}</small>
+              <b>{pos === 'busy' ? t.posBusy : pos ? `${pos.lat}, ${pos.lng}` : '📍'}</b>
+            </button>
+          </div>
+          <h2 className="o-h">{t.doNow}</h2>
+          <ol className="o-steps dark">
+            {steps.map((s, i) => (
+              <li key={i}>
+                <span className="n">{i + 1}</span>
+                <Bi main={s} ko={crew ? r.emergency_steps[i] : null} />
+              </li>
+            ))}
+          </ol>
+          <p className="o-warn">{t.noRepair}</p>
+          {r.safety?.rules?.length > 0 && <p className="o-note">🛡 안전 규칙 · {r.safety.rules.map((x) => x.label ?? x.id).join(' · ')}</p>}
+          <button className="o-ghost" onClick={() => setShow3d(true)}>
+            {t.seeWhere}
+          </button>
+        </section>
+        <div className="o-cta-bar">
+          {reqBar || (
+            <button className="o-cta dark" onClick={() => setScreen('request')}>
+              {t.afterSafe}
+            </button>
+          )}
+        </div>
+      </>
+    )
+  } else if (screen === 'result' && ok) {
+    body = (
+      <>
+        {header(null, sail === 'stop' ? t.safetySub : null)}
+        <div className="o-stage">
+          <Viewer
+            selectedId={selectedId}
+            view={view}
+            setView={setView}
+            onPick={(id) => setSelectedId(id)}
+            sev={sev}
+            light
+            hint={false}
+            labels={{ engine: t.engineRoom, ship: t.wholeShip }}
+            partName={pName}
+          />
+          <Mood level={level} t={t} />
+        </div>
+        <section className="o-result">
+          <div className="o-chips-row">
+            <span className={'o-verdict ' + level} style={{ '--lc': LIGHT_COLOR[level] }}>
+              {LIGHT_ICON[level]} {t.sail[sail]}
+            </span>
+            {typeof r.confidence === 'number' && <span className="o-conf">{t.conf(r.confidence)}</span>}
+          </div>
+          <div className="o-diag">
+            <b>{pName(part) ?? r.part_id}</b>
+          </div>
+          {r.offline && <p className="o-err">📵 오프라인 임시 진단 (AI 아님)</p>}
+          <Bi className="o-summary" main={crew?.summary || r.summary} ko={crew ? r.summary : null} />
+
+          <h2 className="o-h">🚨 {t.now}</h2>
+          <ol className="o-steps">
+            {steps.map((s, i) => (
+              <li key={i}>
+                <span className="n">{i + 1}</span>
+                <Bi main={s} ko={crew ? r.emergency_steps[i] : null} />
+              </li>
+            ))}
+          </ol>
+          {r.required_parts?.length > 0 && <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>}
+          {sail !== 'stop' && !req && r.required_parts?.length > 0 && (
+            <div className="o-ad" aria-label={t.adTag}>
+              <span className="ad-tag">{t.adTag}</span>
+              <b>
+                {r.required_parts[0]} · {PARTNER.name}
+              </b>
+              <small>{t.adNote}</small>
+            </div>
+          )}
+        </section>
+        <div className="o-cta-bar">
+          {reqBar || (
+            <>
+              {sail !== 'stop' && <p className="o-ask">{t.howNow}</p>}
+              <div className="o-two">
+                {sail === 'stop' ? (
+                  <a className="o-122" href="tel:122">
+                    {t.call122}
+                  </a>
+                ) : (
+                  <button className="o-ok" onClick={solved}>
+                    ✓ {t.solved}
+                  </button>
+                )}
+                <button className="o-cta" onClick={() => setScreen('request')} disabled={!supabase}>
+                  {supabase ? t.toShop : t.noShop}
+                </button>
+              </div>
+            </>
+          )}
+          {sendError && <p className="o-err">{sendError}</p>}
+        </div>
+      </>
+    )
+  } else if (screen === 'request' && ok) {
+    body = (
+      <>
+        {header(t.sendTitle, `${vessel.name} · ${pName(part)}`, 'result')}
+        <section className="o-result">
+          <div className="o-card">
+            <h2>{t.sendWhat}</h2>
+            <ul className="o-checks">
+              <li>✓ {t.sendSymptom}</li>
+              {d.photo && <li>✓ {t.sendPhoto}</li>}
+              <li>✓ {t.sendAi(pName(part))}</li>
+              <li>✓ {t.sendShip}</li>
+            </ul>
+          </div>
+          <h2 className="o-h2">{t.shop}</h2>
+          <div className="o-shops">
+            {SHOPS.map((s) => (
+              <button key={s.id} className={s.live ? 'on' : ''} disabled={!s.live}>
+                <span className="dot" />
+                <span className="name">
+                  <b>{s.name}</b>
+                  <small>
+                    {s.km}km · {s.note}
+                  </small>
+                </span>
+                <em>{s.regular ? t.regular : t.sample}</em>
+              </button>
+            ))}
+          </div>
+        </section>
+        <div className="o-cta-bar">
+          <label className="o-agree">
+            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
+            {t.agree}
+          </label>
+          <button className="o-cta" onClick={send} disabled={!agree || sending || !supabase}>
+            {sending ? t.sending : t.agreeSend}
+          </button>
+          {sendError && <p className="o-err">{sendError}</p>}
+        </div>
+      </>
+    )
+  } else if (screen === 'booking' && req) {
+    const q = req.quote
+    const picked = slot ?? q?.slots?.[0]
+    body = (
+      <>
+        {header(SHOPS[0].name, ok ? `${pName(part)} · ${t.flow[Math.max(stage, 0)]}` : null, 'result')}
+        <section className="o-result">
+          <ol className="o-flow" aria-label="진행 상황">
+            {t.flow.map((f, i) => (
+              <li key={f} className={i < stage ? 'done' : i === stage ? 'now' : ''}>
+                <span />
+                {f}
+              </li>
+            ))}
+          </ol>
+          {req.pending && <p className="o-note">📵 {t.pending}</p>}
+          {!req.pending && !q && (
+            <div className="o-wait">
+              <img src="/sarangae.webp" alt="사랑애" />
+              <b>{t.waitQuote}</b>
+            </div>
+          )}
+          {q && (
+            <div className="o-card">
+              <small className="o-lab">{t.shopNote}</small>
+              <b className="o-big-t">{q.note || '-'}</b>
+              <div className="o-rows">
+                {(q.items ?? []).map((it, i) => (
+                  <div key={i}>
+                    <span>{it.name}</span>
+                    <span>{won(it.price)}</span>
+                  </div>
+                ))}
+                <div className="sum">
+                  <span>{t.total}</span>
+                  <span>{won(q.total)}</span>
+                </div>
+              </div>
+              <small className="o-lab">{t.mayChange}</small>
+            </div>
+          )}
+          {q?.slots?.length > 0 && !req.booking?.slot && (
+            <>
+              <h2 className="o-h2">{t.slots}</h2>
+              <div className="o-slots">
+                {q.slots.map((s) => {
+                  const l = slotLabel(s, lang)
+                  return (
+                    <button key={s} className={s === picked ? 'on' : ''} onClick={() => setSlot(s)}>
+                      <small>{l.day}</small>
+                      <b>{l.time}</b>
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+          {req.booking?.slot && (
+            <div className="o-booked">
+              ✅ {t.booked(slotText(req.booking.slot))}
+              <small>{t.bookHint}</small>
+            </div>
+          )}
+        </section>
+        <div className="o-cta-bar">
+          {req.status === 'done' ? (
+            <button className="o-cta" onClick={() => setScreen('done')}>
+              🎉 {t.repairDone} ›
+            </button>
+          ) : q && !req.booking?.slot ? (
+            <>
+              <button className="o-cta dark" onClick={book} disabled={sending || !picked}>
+                {picked ? t.book(slotText(picked)) : t.slots}
+              </button>
+              <p className="o-mini">{t.bookHint}</p>
+            </>
+          ) : req.booking?.slot ? (
+            <button className="o-ghost" onClick={goHome}>
+              {t.home}
+            </button>
+          ) : (
+            <p className="o-mini">{t.waitQuote}</p>
+          )}
+          {sendError && <p className="o-err">{sendError}</p>}
+        </div>
+      </>
+    )
+  } else if (screen === 'done') {
+    const c = req?.confirm
+    const hist = loadHistory(code)
+    const cPart = partById(c?.part_id ?? r?.part_id)
+    body = (
+      <>
+        {header(t.repairDone, `${SHOPS[0].name}${req?.updated_at ? ' · ' + dateLabel(req.updated_at) : ''}`)}
+        <section className="o-result">
+          <div className="o-done-head">
+            <img src="/sarangae.webp" alt="사랑애" />
+            <b>{t.repairDone}</b>
+          </div>
+          <div className="o-card ok">
+            <div className="o-between">
+              <small className="o-lab">{t.confirmed}</small>
+              {c && <em className={c.match ? 'match' : 'diff'}>{c.match ? t.aiMatch : t.aiDiff}</em>}
+            </div>
+            <b className="o-big-t">{c?.detail || pName(cPart)}</b>
+            <div className="o-rows">
+              <div>
+                <span>{t.replaced}</span>
+                <span>{pName(cPart)}</span>
+              </div>
+              {c?.next_alert && (
+                <div>
+                  <span>{t.nextAlert}</span>
+                  <span>{c.next_alert}</span>
+                </div>
+              )}
+              <div>
+                <span>{t.paid}</span>
+                <span>{won(c?.total)}</span>
+              </div>
+            </div>
+          </div>
+          <h2 className="o-h2">
+            {vessel.name} {t.history}
+          </h2>
+          <ol className="o-hist">
+            {(last?.ack ? hist : [{ at: new Date().toISOString(), kind: 'shop', title: c?.detail || pName(cPart), now: true }, ...hist])
+              .slice(0, 6)
+              .map((h, i) => (
+                <li key={i} className={h.now ? 'now' : ''}>
+                  <span>{dateLabel(h.at)}</span>
+                  <b>{h.title}</b>
+                  <em>{h.kind === 'shop' ? t.byShop : t.bySelf}</em>
+                </li>
+              ))}
+          </ol>
+          <p className="o-mini">{t.historyNote}</p>
+        </section>
+        <div className="o-cta-bar">
+          <button className="o-cta" onClick={ackDone}>
+            {t.gotIt}
+          </button>
+        </div>
+      </>
+    )
+  } else if (screen === 'precheck') {
+    const items = t.precheckItems
+    body = (
+      <>
+        {header(t.precheck, t.precheckTap(checks.length, items.length))}
+        <div className="o-progress">
+          <span style={{ width: (checks.length / items.length) * 100 + '%' }} />
+        </div>
+        <section className="o-result">
+          {items.map(([label, hint], i) => {
+            const on = checks.includes(i)
+            return (
+              <button
+                key={i}
+                className={'o-check' + (on ? ' on' : '')}
+                aria-pressed={on}
+                onClick={() => setChecks((cur) => (on ? cur.filter((x) => x !== i) : [...cur, i]))}
+              >
+                <span className="box">✓</span>
+                <b>{label}</b>
+                <small>{hint}</small>
+              </button>
+            )
+          })}
+        </section>
+        <div className="o-cta-bar o-two">
+          <button
+            className="o-bad"
+            onClick={() => {
+              goHome()
+              if (d.speech.supported) d.toggleMic()
+              else setTyping(true)
+            }}
+          >
+            {t.precheckBad}
+          </button>
+          <button className="o-cta dark" onClick={savePrecheck} disabled={checks.length === 0}>
+            {t.precheckSave}
+          </button>
+        </div>
+      </>
+    )
+  } else {
+    body = null
+  }
+
 
   return (
     <div className="vt owner2">
       {!online && <div className="offline-bar">📵 오프라인 · 저장된 화면 · 요청은 연결되면 자동 전송</div>}
-      {header}
-
-      {screen === 'home' ? (
-        <main className="o-home">
-          <button className={'light-card ' + st.level} style={{ '--lc': LIGHT_COLOR[st.level] }} onClick={() => setSheet('light')}>
-            <img src="/vetali.webp" alt="배탈이" className={'o-mascot' + (d.busy ? ' thinking' : '')} />
-            <div className="light-text">
-              <span className="light-dot">{LIGHT_ICON[st.level]}</span>
-              <b>{t.status[st.level]}</b>
-              <small>{reason}</small>
-              {moreN > 0 && <em className="light-n">{t.more(moreN)} ›</em>}
-            </div>
-          </button>
-
-          <div className="o-actions">
-            <button className="o-big mic" onClick={d.toggleMic} disabled={!d.speech.supported || d.busy}>
-              <span className="ico">🎤</span>
-              <span>{t.sayIt}</span>
-            </button>
-            <button className="o-big cam" onClick={() => d.fileRef.current?.click()} disabled={d.photoBusy || d.busy}>
-              <span className="ico">📷</span>
-              <span>{t.camLabel}</span>
-            </button>
-            <input ref={d.fileRef} type="file" accept="image/*" hidden onChange={onPhoto} />
-          </div>
-
-          {(typing || !d.speech.supported) && (
-            <div className="o-type">
-              <textarea value={d.symptom} onChange={(e) => d.setSymptom(e.target.value)} rows={2} placeholder={t.placeholder} />
-              <button className="o-cta" onClick={d.run} disabled={!d.canRun}>
-                {d.busy ? t.busy : t.run}
-              </button>
-            </div>
-          )}
-          <div className="o-foot">
-            {inspected && <span>✅ {t.lastInspect(dateLabel(inspected))}</span>}
-            {!typing && d.speech.supported && (
-              <button className="o-link" onClick={() => setTyping(true)}>
-                ⌨️
-              </button>
-            )}
-          </div>
-          {r?.error && <p className="o-err">⚠️ {r.error}</p>}
-          {(d.speech.error || d.photoError) && <p className="o-err">{d.speech.error || d.photoError}</p>}
-          {MOCK_MODE && <p className="o-mock">샘플 결과 모드</p>}
-        </main>
-      ) : (
-        ok && (
-          <>
-            <Viewer
-              selectedId={selectedId}
-              view={view}
-              setView={setView}
-              onPick={(id) => setSelectedId(id)}
-              sev={sev}
-              light
-              hint={false}
-              labels={{ engine: t.engineRoom, ship: t.wholeShip }}
-              partName={pName}
-            />
-            <section className="o-result">
-              <div className={'o-verdict ' + SAIL_LEVEL[sail]} style={{ '--lc': LIGHT_COLOR[SAIL_LEVEL[sail]] }}>
-                {LIGHT_ICON[SAIL_LEVEL[sail]]} {t.sail[sail]}
-              </div>
-              <div className="o-diag">
-                <b>{pName(part) ?? r.part_id}</b>
-              </div>
-              {r.offline && <p className="o-err">📵 오프라인 임시 진단 (AI 아님)</p>}
-              <Bi className="o-summary" main={crew?.summary || r.summary} ko={crew ? r.summary : null} />
-
-              <h2 className="o-h">🚨 {t.now}</h2>
-              <ol className="o-steps">
-                {(crew?.emergency_steps?.length ? crew.emergency_steps : r.emergency_steps).map((s, i) => (
-                  <li key={i}>
-                    <span className="n">{i + 1}</span>
-                    <Bi main={s} ko={crew ? r.emergency_steps[i] : null} />
-                  </li>
-                ))}
-              </ol>
-              {r.required_parts?.length > 0 && (
-                <p className="o-parts">🔧 {r.required_parts.join(' · ')}</p>
-              )}
-            </section>
-            <div className={'o-cta-bar' + (sail === 'stop' ? ' two' : '')}>
-              {req?.pending ? (
-                <p className="o-sent">📵 {t.pending}</p>
-              ) : req ? (
-                <p className="o-sent" style={{ borderColor: STATUS[req.status]?.color }}>
-                  <img src="/sarangae.webp" alt="사랑애" />
-                  <span>
-                    {req.status === 'new' && t.sentNew}
-                    {req.status === 'accepted' && t.sentAccepted}
-                    {req.status === 'done' && '🎉 ' + t.sentDone}
-                    <small>{t.sentThanks}</small>
-                  </span>
-                </p>
-              ) : (
-                <button className="o-cta" onClick={send} disabled={sending || !supabase}>
-                  {sending ? t.sending : supabase ? '📨 ' + t.quote : t.noShop}
-                </button>
-              )}
-              {sail === 'stop' && (
-                <a className="o-122" href="tel:122">
-                  {t.call122}
-                </a>
-              )}
-              {sendError && <p className="o-err">{sendError}</p>}
-            </div>
-          </>
-        )
-      )}
+      {screen === 'home' && header()}
+      {body}
 
       {/* 말하는 중 · 분석 중: 화면 전체 덮개 */}
       {(listening || d.busy) && (
@@ -320,9 +774,19 @@ export default function OwnerView({ vessel }) {
           <b>{d.busy ? t.thinking : t.hearing}</b>
           {listening && <p className="o-live">{d.symptom || '…'}</p>}
           {listening && (
-            <button className="o-stop" onClick={d.toggleMic}>
-              <span className="rec" /> {t.doneTalking}
-            </button>
+            <>
+              <p className="o-mini">{t.instead}</p>
+              <div className="o-chips center">
+                {SAMPLES.map((s, i) => (
+                  <button key={i} className={d.picked.includes(i) ? 'on' : ''} onClick={() => d.togglePick(i)}>
+                    {SAMPLE_LABELS[lang]?.[i] ?? s.label}
+                  </button>
+                ))}
+              </div>
+              <button className="o-stop" onClick={d.toggleMic}>
+                <span className="rec" /> {t.doneTalking}
+              </button>
+            </>
           )}
         </div>
       )}
@@ -366,7 +830,7 @@ export default function OwnerView({ vessel }) {
                     className={'diag-row ' + SAIL_LEVEL[sailOf(st.diag)]}
                     onClick={() => {
                       setSheet(null)
-                      setScreen('result')
+                      setScreen(req && !req.pending && stage >= 1 ? 'booking' : 'result')
                     }}
                   >
                     <span>{LIGHT_ICON[SAIL_LEVEL[sailOf(st.diag)]]}</span>
@@ -375,6 +839,17 @@ export default function OwnerView({ vessel }) {
                   </button>
                 )}
                 <MaintCard t={t} lang={lang} code={code} bare onChange={() => setTick((n) => n + 1)} />
+                <button
+                  className="o-cta dark sheet-cta"
+                  onClick={() => {
+                    setSheet(null)
+                    setChecks([])
+                    setScreen('precheck')
+                  }}
+                >
+                  ☑ {t.precheck}
+                </button>
+                <p className="o-mini center">{t.basis}</p>
               </>
             )}
             {sheet === 'photo' && (
