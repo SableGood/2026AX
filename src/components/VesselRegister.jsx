@@ -7,6 +7,7 @@ import { fetchCatalog, fetchVessel, listVessels, markInspectedDb, mergePart, sav
 import { markInspected } from '../lib/maintenance'
 import { supabase } from '../lib/supabase'
 import { downloadSticker, printSticker } from '../lib/qrSticker'
+import ShapeStudio from './ShapeStudio'
 
 const canNfc = typeof window !== 'undefined' && 'NDEFReader' in window
 const ORG = { komsa: 'KOMSA 검사원', shop: '정비소' }
@@ -260,6 +261,8 @@ export default function VesselRegister({ org = 'komsa', orgName = '' }) {
             )
           })}
         </div>
+
+        <ShapeStudio code={(code || form.code || '').toUpperCase()} rows={rows} parts={parts} />
 
         <label className="s-field">
           정비 · 검사 메모

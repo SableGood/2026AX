@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useRef } from 'react'
-import { Vector3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import { BODY_ID, PART_IDS, SLOTS } from '../lib/parts'
@@ -63,7 +63,8 @@ function Highlighter({ rootRef, selectedId, bilgeSlot, light }) {
 
 // 보기 전환(기관실/선박 전체) · 부품 선택 시 카메라를 부드럽게 이동합니다.
 // 세로로 긴 모바일 화면에서는 좌우가 좁으니 자동으로 조금 더 멀리서 봅니다.
-function CameraRig({ rootRef, selectedId, view }) {
+// zoom: 선택 부품 가까이 (선박 정보 등록 · AI 3D 형태 미리보기)
+function CameraRig({ rootRef, selectedId, view, zoom }) {
   const camera = useThree((s) => s.camera)
   const controls = useThree((s) => s.controls)
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
@@ -87,13 +88,22 @@ function CameraRig({ rootRef, selectedId, view }) {
     if (view !== 'engine' || !controls) return
     const obj = rootRef.current?.getObjectByName(selectedId)
     if (!obj) return
+    if (zoom) {
+      obj.updateWorldMatrix(true, true)
+      const box = new Box3().setFromObject(obj)
+      const size = box.getSize(new Vector3()).length()
+      const target = box.getCenter(new Vector3())
+      const dir = new Vector3(...VIEWS.engine.offset).normalize()
+      goal.current = { target, pos: target.clone().add(dir.multiplyScalar(Math.max(0.9, size * 2.6))) }
+      return
+    }
     // 선택 부품 쪽으로 화면을 살짝 이동(시점 각도는 유지)
     const center = new Vector3(...VIEWS.engine.target)
     const target = obj.getWorldPosition(new Vector3()).lerp(center, 0.4)
     const base = goal.current?.target ?? controls.target
     const pos = (goal.current?.pos ?? camera.position).clone().add(target.clone().sub(base))
     goal.current = { target, pos }
-  }, [selectedId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedId, zoom && view, zoom && aspect, zoom && controls]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame(() => {
     const g = goal.current
@@ -111,7 +121,8 @@ function GlbModel({ url }) {
   return <primitive object={scene} />
 }
 
-export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPick, light }) {
+// custom: AI 생성 부품 형태 { part_id: geometry } (없으면 기본 형태)
+export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPick, light, custom, zoom }) {
   const rootRef = useRef()
 
   // 3D 화면에서 부품을 탭하면 선택 (반투명 본체 뒤에 있는 부품도 골라냄)
@@ -131,11 +142,11 @@ export default function EngineScene({ glbUrl, selectedId, bilgeSlot, view, onPic
             <GlbModel url={glbUrl} />
           </Suspense>
         ) : (
-          <PlaceholderEngine light={light} />
+          <PlaceholderEngine light={light} custom={custom} />
         )}
       </group>
       <Highlighter rootRef={rootRef} selectedId={selectedId} bilgeSlot={bilgeSlot} light={light} />
-      <CameraRig rootRef={rootRef} selectedId={selectedId} view={view} />
+      <CameraRig rootRef={rootRef} selectedId={selectedId} view={view} zoom={zoom} />
     </>
   )
 }

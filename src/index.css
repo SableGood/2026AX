@@ -1033,3 +1033,22 @@ em.load.l2 { background: #FFF1C7; color: #8A6100; }
 .v-lowconf p { margin: 4px 0 0; font-size: 16px; line-height: 1.5; font-weight: 700; color: #5C4813; }
 .ld-404-links { text-align: center; margin-top: 16px; font-size: 17px; }
 .ld-404-links a { color: inherit; font-weight: 700; text-decoration: underline; }
+
+/* AI 3D 부품 형태 (선박 정보 등록) */
+.r-ai3d { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: #F7FBFC; }
+.r-ai3d-body { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(260px, 1.2fr); gap: 12px; align-items: stretch; }
+.r-ai3d-form { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.r-ai3d-form textarea { width: 100%; font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.r-ai3d-form select { min-height: 34px; }
+.r-ai3d-steps { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; counter-reset: s; font-size: 12px; }
+.r-ai3d-steps li { counter-increment: s; padding: 3px 8px; border-radius: 999px; background: #E6EEF2; color: #6B7F8C; }
+.r-ai3d-steps li::before { content: counter(s) ' '; font-weight: 800; }
+.r-ai3d-steps li.on { background: #43C6DB; color: #fff; }
+.r-ai3d-res { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #BFE7EE; font-size: 13px; }
+.r-ai3d-res.done { border-color: #9FD9B4; }
+.r-ai3d-res small { color: var(--ink2); }
+.r-ai3d .btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.r-ai3d-view { position: relative; min-height: 300px; border-radius: 10px; overflow: hidden; }
+.r-ai3d-view .viewer { height: 100%; min-height: 300px; }
+@media (max-width: 760px) { .r-ai3d-body { grid-template-columns: 1fr; } }
+.r-ai3d-view .tag { background: rgba(255, 255, 255, 0.92); color: #0b2530; border-color: #DCECEF; }

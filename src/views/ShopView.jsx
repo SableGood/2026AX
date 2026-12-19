@@ -137,7 +137,7 @@ export default function ShopView() {
             tab === 'inbox' ? (
               <>
                 <section className="s-center">
-                  <Viewer selectedId={active.part_id} view={view} setView={setView} onPick={() => {}} sev={sev} hint={false} light />
+                  <Viewer vessel={active.vessel_code} selectedId={active.part_id} view={view} setView={setView} onPick={() => {}} sev={sev} hint={false} light />
                   <div className="s-cards">
                     <div className="s-card">
                       <small className="lab">선주 증상 · 원문</small>
